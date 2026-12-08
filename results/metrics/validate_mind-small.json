@@ -1,0 +1,61 @@
+{
+  "dataset": "mind-small",
+  "ok": true,
+  "checks": [
+    {
+      "name": "row counts",
+      "ok": true,
+      "detail": "impressions per file {'train': 156965, 'test': 73152}; expected {'train': 156965, 'test': 73152}"
+    },
+    {
+      "name": "ids exist in news",
+      "ok": true,
+      "detail": "unknown candidate ids=0, unknown history ids=0"
+    },
+    {
+      "name": "labels in {0,1}",
+      "ok": true,
+      "detail": "bad labels=0"
+    },
+    {
+      "name": "\u22651 candidate per impression",
+      "ok": true,
+      "detail": "min candidates=2"
+    },
+    {
+      "name": "label/candidate lengths match",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no duplicate impression_id",
+      "ok": true,
+      "detail": "duplicates=0"
+    },
+    {
+      "name": "time order train < val < test",
+      "ok": true,
+      "detail": "{'train': ('2019-11-09 00:00:19+00:00', '2019-11-13 23:59:21+00:00'), 'val': ('2019-11-14 00:00:00+00:00', '2019-11-14 23:59:13+00:00'), 'test': ('2019-11-15 00:00:01+00:00', '2019-11-15 23:58:03+00:00')}"
+    },
+    {
+      "name": "history constant per user within a file",
+      "ok": true,
+      "detail": "share of (user,file) with >1 history variant = 0.0000%"
+    }
+  ],
+  "stats": {
+    "impressions_by_split": {
+      "train": 126695,
+      "test": 73152,
+      "val": 30270
+    },
+    "share_impressions_with_click": 1.0,
+    "overall_ctr": 0.0405,
+    "cold_start_share_val": 0.2858,
+    "cold_start_share_test": 0.7823,
+    "history_variant_share": 0.0,
+    "users_in_both_files": 5943,
+    "share_same_history_across_files": 1.0,
+    "empty_history_share": 0.023
+  }
+}

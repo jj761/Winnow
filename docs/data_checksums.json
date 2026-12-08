@@ -1,0 +1,26 @@
+{
+  "MINDlarge_dev": {
+    "recorded_at": "2026-12-08T04:43:31+00:00",
+    "sha256": "a9ce423cf21b1040e8bafb03ee7283cf5cb170b727e3c49fc054ca0b754e66c8",
+    "size": 103456953,
+    "source": "https://huggingface.co/datasets/yjw1029/MIND/resolve/main/MINDlarge_dev.zip"
+  },
+  "MINDlarge_train": {
+    "recorded_at": "2026-12-08T04:42:57+00:00",
+    "sha256": "120dbabba3c889b47f55070bdfe37ba1384c1aa5a3db20fac468d6c695e46840",
+    "size": 530197363,
+    "source": "https://huggingface.co/datasets/yjw1029/MIND/resolve/main/MINDlarge_train.zip"
+  },
+  "MINDsmall_dev": {
+    "recorded_at": "2026-12-08T04:42:07+00:00",
+    "sha256": "b315cde1c9b9d45008b5a7c4b2e1f87647659f09f74892ae3899c0005d5d6155",
+    "size": 30946172,
+    "source": "https://huggingface.co/datasets/yjw1029/MIND/resolve/main/MINDsmall_dev.zip"
+  },
+  "MINDsmall_train": {
+    "recorded_at": "2026-12-08T04:42:02+00:00",
+    "sha256": "a966e5138ad103376e9817e02395719bf1c62ec56e6e98c30d46fbb991a7fafa",
+    "size": 52953372,
+    "source": "https://huggingface.co/datasets/yjw1029/MIND/resolve/main/MINDsmall_train.zip"
+  }
+}
