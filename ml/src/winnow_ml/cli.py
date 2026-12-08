@@ -110,5 +110,37 @@ def data_eda(dataset: DatasetOpt = "mini") -> None:
     typer.echo(f"wrote {run_eda(get_dataset(dataset))}")
 
 
+@data_app.command("embed")
+def data_embed(
+    dataset: DatasetOpt = "mini",
+    encoder: Annotated[
+        str | None, typer.Option(help="Key in config/text_encoder.yaml (default: its `default`).")
+    ] = None,
+) -> None:
+    """Embed every article with the pinned frozen text encoder (resumable)."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.embed import embed_dataset, get_encoder
+
+    typer.echo(f"wrote {embed_dataset(get_dataset(dataset).processed_dir, get_encoder(encoder))}")
+
+
+@data_app.command("encoder-bakeoff")
+def data_encoder_bakeoff(dataset: DatasetOpt = "mini") -> None:
+    """Embed with every candidate encoder; compare content-cosine metrics on VAL."""
+    from winnow_ml.data.bakeoff import run_bakeoff
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.paths import repo_root
+    from winnow_ml.util import write_json
+
+    results = run_bakeoff(get_dataset(dataset).processed_dir)
+    best = max(results, key=lambda k: results[k]["ndcg@10"])
+    out = repo_root() / "results" / "metrics" / f"encoder_bakeoff_{dataset}.json"
+    write_json(
+        out,
+        {"dataset": dataset, "split": "val", "metric": "ndcg@10", "best": best, "results": results},
+    )
+    typer.echo(f"best by val nDCG@10: {best}  (wrote {out})")
+
+
 if __name__ == "__main__":
     app()
