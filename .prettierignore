@@ -1,0 +1,12 @@
+# Prettier formats the TS/JS/JSON/CSS side only. Python is formatted by ruff.
+node_modules
+pnpm-lock.yaml
+**/dist
+.venv
+data
+models
+results
+tests/fixtures
+*.md
+*.py
+uv.lock
