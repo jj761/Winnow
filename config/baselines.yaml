@@ -1,0 +1,22 @@
+seeds: [0, 1, 2]
+popularity_o:
+  kappa_grid: [0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0, 1000.0]
+bpr_mf:
+  dim: 64
+  lr: 0.005
+  reg: 0.1 # chosen on MIND-small val (sweep in DECISIONS.md)
+  batch: 8192
+  max_epochs: 30
+  patience: 2
+  negatives: impression # chosen on MIND-small val
+
+# Values chosen on val, per dataset. A val run selects them again (grid search for kappa,
+# early stopping for epochs) and ignores this block; a test run reads it.
+# bpr_epochs is the median over seeds of the best val epoch.
+chosen:
+  mind-small:
+    kappa: 1.0 # val nDCG@10 over kappa_grid
+    bpr_epochs: 2 # best epochs by seed 0/1/2: 1, 2, 2
+  mind-large:
+    kappa: 0.3
+    bpr_epochs: 1 # best epochs by seed 0/1/2: 1, 1, 3

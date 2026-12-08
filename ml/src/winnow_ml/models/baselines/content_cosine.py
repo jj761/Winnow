@@ -4,7 +4,8 @@ score(user, candidate) = cos(text_emb(candidate), mean(text_emb(history))).
 
 Users with an empty history get score 0 for every candidate, so the metrics' stable
 tie-break falls back to MIND's shuffled candidate order, which is effectively random.
-Used at M1 to choose the text encoder, and at M2 as a reported baseline.
+Used at M1 to choose the text encoder, and from M2 on as a reported baseline (setting S:
+it reads only the History field).
 """
 
 from __future__ import annotations
@@ -12,99 +13,100 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import polars as pl
 from numpy.typing import NDArray
 
-from winnow_ml.eval.metrics import mean_metrics, per_impression
+from winnow_ml.eval.data import (
+    Histories,
+    SplitData,
+    history_src,
+    load_histories,
+    load_split,
+    seen_mask,
+)
+from winnow_ml.eval.ranking import evaluate_ranking
+from winnow_ml.models.baselines.base import BaselineRun, EvalContext
+
+USER_CHUNK = 20_000
+CAND_CHUNK = 1_000_000
 
 
-def user_vectors(
-    history: pl.DataFrame, emb: NDArray[np.floating], users: set[int], src: str
-) -> dict[int, NDArray[np.float32]]:
-    """Mean of history embeddings, L2-normalized, for the given users and raw file."""
-    out: dict[int, NDArray[np.float32]] = {}
-    rows = history.filter((pl.col("src") == src) & pl.col("user_idx").is_in(list(users)))
-    for uid, hist in rows.select("user_idx", "hist_idx").iter_rows():
-        if not hist:
-            continue
-        v = np.asarray(emb[np.asarray(hist)], dtype=np.float32).mean(axis=0)
-        n = float(np.linalg.norm(v))
-        if n > 0:
-            out[int(uid)] = v / n
+class UserVectors:
+    """L2-normalized mean history embedding per user (zero vector if no history)."""
+
+    def __init__(self, hist: Histories, emb: NDArray[np.floating], users: NDArray[np.int32]) -> None:
+        users = np.unique(users)
+        self.row = np.full(len(hist.row), -1, dtype=np.int64)
+        self.row[users] = np.arange(len(users))
+        self.mat = np.zeros((len(users), emb.shape[1]), dtype=np.float32)
+        for start in range(0, len(users), USER_CHUNK):
+            chunk = users[start : start + USER_CHUNK]
+            r = hist.row[chunk]
+            has = r >= 0
+            lo, hi = hist.offsets[r[has]], hist.offsets[r[has] + 1]
+            nonempty = hi > lo
+            lo, hi = lo[nonempty], hi[nonempty]
+            if len(lo) == 0:
+                continue
+            idx = np.concatenate([np.arange(a, b) for a, b in zip(lo, hi, strict=True)])
+            vecs = np.asarray(emb[hist.items[idx]], dtype=np.float32)
+            starts = np.r_[0, np.cumsum(hi - lo)[:-1]]
+            sums = np.add.reduceat(vecs, starts, axis=0)
+            norms = np.linalg.norm(sums, axis=1, keepdims=True)
+            target = start + np.flatnonzero(has)[nonempty]
+            ok = norms[:, 0] > 0
+            self.mat[target[ok]] = sums[ok] / norms[ok]
+
+    def of(self, users: NDArray[np.int32]) -> NDArray[np.float32]:
+        return self.mat[self.row[users]]
+
+
+class CosineItemScorer:
+    personalized = True
+
+    def __init__(self, uvec: UserVectors, emb: NDArray[np.floating]) -> None:
+        self.uvec = uvec
+        self.emb = emb
+        self._items: NDArray[np.int32] | None = None
+        self._item_mat: NDArray[np.float32] = np.empty((0, 0), dtype=np.float32)
+
+    def score(self, users: NDArray[np.int32], items: NDArray[np.int32]) -> NDArray[np.float32]:
+        if self._items is None or not np.array_equal(self._items, items):
+            self._items = items
+            self._item_mat = np.ascontiguousarray(np.asarray(self.emb[items], dtype=np.float32).T)
+        return self.uvec.of(users) @ self._item_mat
+
+
+def score_candidates(split: SplitData, hist: Histories, emb: NDArray[np.floating]) -> NDArray[np.float64]:
+    uvec = UserVectors(hist, emb, split.user_idx)
+    return _score(split, uvec, emb)
+
+
+def _score(split: SplitData, uvec: UserVectors, emb: NDArray[np.floating]) -> NDArray[np.float64]:
+    out = np.empty(len(split.cand), dtype=np.float64)
+    users = split.user_of_cand
+    for start in range(0, len(split.cand), CAND_CHUNK):
+        sl = slice(start, start + CAND_CHUNK)
+        c = np.asarray(emb[split.cand[sl]], dtype=np.float32)
+        out[sl] = np.einsum("ij,ij->i", c, uvec.of(users[sl]))
     return out
 
 
-def score_split(
-    processed: Path, split: str, emb: NDArray[np.floating]
-) -> tuple[list[NDArray[np.int8]], list[NDArray[np.float64]]]:
-    imps = pl.read_parquet(processed / "impressions.parquet").filter(pl.col("split") == split)
-    history = pl.read_parquet(processed / "history.parquet")
-    src = "test" if split == "test" else "train"
-    uvec = user_vectors(history, emb, set(imps["user_idx"].unique().to_list()), src)
-    labels: list[NDArray[np.int8]] = []
-    scores: list[NDArray[np.float64]] = []
-    for uid, cands, lab in imps.select("user_idx", "cand_idx", "label").iter_rows():
-        c = np.asarray(cands)
-        u = uvec.get(int(uid))
-        s = np.zeros(len(c)) if u is None else np.asarray(emb[c], dtype=np.float32) @ u
-        labels.append(np.asarray(lab, dtype=np.int8))
-        scores.append(np.asarray(s, dtype=np.float64))
-    return labels, scores
-
-
-def seen_mask(processed: Path) -> NDArray[np.bool_]:
-    """Boolean mask over ``news_idx``: True if the article appears in a train impression or in
-    a train-file history (the same "seen" definition `winnow data validate` uses)."""
-    n_rows = pl.scan_parquet(processed / "news.parquet").select(pl.col("news_idx").max()).collect().item() + 1
-    cands = (
-        pl.scan_parquet(processed / "impressions.parquet")
-        .filter(pl.col("split") == "train")
-        .select(pl.col("cand_idx").explode())
+def run(ctx: EvalContext) -> BaselineRun:
+    uvec = UserVectors(ctx.histories, ctx.emb, ctx.split.user_idx)
+    return BaselineRun(
+        scores=_score(ctx.split, uvec, ctx.emb),
+        item_scorer=CosineItemScorer(uvec, ctx.emb),
+        info={"encoder": ctx.encoder or "default"},
     )
-    hist = (
-        pl.scan_parquet(processed / "history.parquet")
-        .filter(pl.col("src") == "train")
-        .select(pl.col("hist_idx").explode().alias("cand_idx"))
-    )
-    ids = pl.concat([cands, hist]).drop_nulls().unique().collect()["cand_idx"].to_numpy()
-    mask = np.zeros(n_rows, dtype=np.bool_)
-    mask[ids] = True
-    return mask
-
-
-def _slice(
-    labels: list[NDArray[np.int8]],
-    scores: list[NDArray[np.float64]],
-    cands: list[NDArray[np.int64]],
-    keep: NDArray[np.bool_],
-) -> tuple[list[NDArray[np.int8]], list[NDArray[np.float64]]]:
-    """Restrict each impression to the candidates where ``keep[cand]`` holds. Impressions whose
-    restricted list lacks a click or a non-click are dropped: every metric is then defined, and
-    all-positive lists cannot inflate nDCG."""
-    out_l: list[NDArray[np.int8]] = []
-    out_s: list[NDArray[np.float64]] = []
-    for y, s, c in zip(labels, scores, cands, strict=True):
-        m = keep[c]
-        ym = y[m]
-        if 0 < int(ym.sum()) < len(ym):
-            out_l.append(ym)
-            out_s.append(s[m])
-    return out_l, out_s
 
 
 def evaluate(
     processed: Path, split: str, emb: NDArray[np.floating], slices: bool = False
 ) -> dict[str, float]:
-    """Mean metrics over the split. With ``slices``, also ``seen/<metric>`` and ``new/<metric>``:
-    the same scores restricted to candidates seen / unseen in train."""
-    labels, scores = score_split(processed, split, emb)
-    out = mean_metrics(per_impression(labels, scores))
-    if slices:
-        imps = pl.read_parquet(processed / "impressions.parquet", columns=["split", "cand_idx"])
-        cands = [np.asarray(c) for c in imps.filter(pl.col("split") == split)["cand_idx"].to_list()]
-        seen = seen_mask(processed)
-        for name, keep in (("seen", seen), ("new", ~seen)):
-            sl, ss = _slice(labels, scores, cands, keep)
-            for k, v in mean_metrics(per_impression(sl, ss)).items():
-                out[f"{name}/{k}"] = v
-    return out
+    """Mean metrics over the split. With ``slices``, also ``seen/<metric>`` and ``new/<metric>``
+    (candidates seen / unseen in train; see `winnow_ml.eval.ranking`). Used by the encoder
+    bake-off."""
+    sd = load_split(processed, split)
+    scores = score_candidates(sd, load_histories(processed, history_src(split)), emb)
+    seen = seen_mask(processed) if slices else None
+    return evaluate_ranking(sd, scores, seen).flat()

@@ -20,6 +20,10 @@ app = typer.Typer(
 
 data_app = typer.Typer(help="Data pipeline (MIND + synthetic fixtures).", no_args_is_help=True)
 app.add_typer(data_app, name="data")
+eval_app = typer.Typer(
+    help="Offline evaluation (val; test only on a freeze tag).", no_args_is_help=True
+)
+app.add_typer(eval_app, name="eval")
 
 
 @app.command()
@@ -140,6 +144,48 @@ def data_encoder_bakeoff(dataset: DatasetOpt = "mini") -> None:
         {"dataset": dataset, "split": "val", "metric": "ndcg@10", "best": best, "results": results},
     )
     typer.echo(f"best by val nDCG@10: {best}  (wrote {out})")
+
+
+SplitOpt = Annotated[
+    str, typer.Option("--split", "-s", help="val | test (test needs a freeze tag)")
+]
+
+
+@eval_app.command("baselines")
+def eval_baselines(
+    dataset: DatasetOpt = "mini",
+    split: SplitOpt = "val",
+    models: Annotated[
+        str | None, typer.Option(help="Comma-separated subset, e.g. random,popularity-s")
+    ] = None,
+    seeds: Annotated[
+        str | None, typer.Option(help="Comma-separated seeds (default: config)")
+    ] = None,
+    no_retrieval: Annotated[bool, typer.Option("--no-retrieval", help="Skip Recall@K.")] = False,
+) -> None:
+    """Random, popularity (S and O), content-cosine and BPR-MF on one split, with CIs."""
+    from winnow_ml.eval.baselines import MODELS, run_baselines
+    from winnow_ml.eval.guard import LockedSplitError
+
+    try:
+        run_baselines(
+            dataset,
+            split,
+            models=tuple(models.split(",")) if models else MODELS,
+            seeds=[int(x) for x in seeds.split(",")] if seeds else None,
+            retrieval=not no_retrieval,
+        )
+    except LockedSplitError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2) from e
+
+
+@app.command()
+def report() -> None:
+    """Regenerate docs/RESULTS.md from results/metrics/*.json."""
+    from winnow_ml.report import write_results
+
+    typer.echo(f"wrote {write_results()}")
 
 
 if __name__ == "__main__":

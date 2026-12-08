@@ -18,6 +18,10 @@ use continuous scores, so ties have probability ~0.
 An impression must contain at least one click and one non-click for AUC to be defined.
 MIND impressions always have a click. Impressions with only clicks get AUC = NaN and are
 excluded by ``mean_metrics``, which reports how many were excluded.
+
+Two implementations: the scalar functions below (one impression at a time, the readable
+reference) and ``flat_metrics`` (all impressions at once over a flat layout, used for real
+evaluation). Tests check that both give the same numbers, ties included.
 """
 
 from __future__ import annotations
@@ -86,16 +90,92 @@ def impression_metrics(
     }
 
 
+def desc_rank(scores: NDArray[np.floating], offsets: NDArray[np.int64]) -> NDArray[np.int64]:
+    """1-based rank of every candidate within its impression: score descending, ties in input
+    order (the same stable rule as the scalar functions). Impression ``j`` owns the flat
+    slice ``offsets[j]:offsets[j + 1]``."""
+    s = np.asarray(scores, dtype=np.float64)
+    sizes = np.diff(offsets)
+    imp = np.repeat(np.arange(len(sizes)), sizes)
+    pos = np.arange(len(s)) - np.repeat(offsets[:-1], sizes)
+    order = np.lexsort((pos, -s, imp))
+    rank = np.empty(len(s), dtype=np.int64)
+    rank[order] = np.arange(len(s)) - offsets[:-1][imp[order]] + 1
+    return rank
+
+
+def _ideal_dcg_table(k: int) -> FloatArray:
+    """``table[m]`` = ideal DCG@k with ``m`` clicks (binary gains)."""
+    disc = np.concatenate([[0.0], 1.0 / np.log2(np.arange(1, k + 1) + 1.0)])
+    return np.cumsum(disc)
+
+
+def flat_metrics(
+    labels: NDArray[np.number], scores: NDArray[np.floating], offsets: NDArray[np.int64]
+) -> dict[str, FloatArray]:
+    """Per-impression AUC, MRR and nDCG@5/10 for many impressions at once.
+
+    ``labels`` and ``scores`` are flat over all candidates; impression ``j`` owns
+    ``offsets[j]:offsets[j + 1]``. Labels must be binary (MIND clicks). Returns one value per
+    impression (NaN where undefined), identical to the scalar functions."""
+    y = np.asarray(labels, dtype=np.float64)
+    s = np.asarray(scores, dtype=np.float64)
+    offsets = np.asarray(offsets, dtype=np.int64)
+    if y.size and not np.isin(y, (0.0, 1.0)).all():
+        raise ValueError("flat_metrics expects binary labels")
+    n_imp = len(offsets) - 1
+    sizes = np.diff(offsets)
+    imp = np.repeat(np.arange(n_imp), sizes)
+    n_pos = np.bincount(imp, weights=y, minlength=n_imp)
+    n_neg = sizes - n_pos
+    with np.errstate(divide="ignore", invalid="ignore"):
+        # MRR and nDCG: stable descending rank
+        rank = desc_rank(s, offsets)
+        mrr_v = np.bincount(imp, weights=y / rank, minlength=n_imp) / n_pos
+        out: dict[str, FloatArray] = {"auc": np.empty(0), "mrr": np.where(n_pos > 0, mrr_v, np.nan)}
+        for k in (5, 10):
+            gain = y * (rank <= k) / np.log2(rank + 1.0)
+            dcg = np.bincount(imp, weights=gain, minlength=n_imp)
+            ideal = _ideal_dcg_table(k)[np.minimum(n_pos, k).astype(np.int64)]
+            out[f"ndcg@{k}"] = np.where(n_pos > 0, dcg / ideal, np.nan)
+
+        # AUC: ascending average ranks within each impression (ties averaged)
+        order = np.lexsort((s, imp))
+        s_sorted, imp_sorted = s[order], imp[order]
+        p = np.arange(len(s)) - offsets[:-1][imp_sorted] + 1  # 1-based ascending position
+        new_group = np.ones(len(s), dtype=bool)
+        new_group[1:] = (imp_sorted[1:] != imp_sorted[:-1]) | (s_sorted[1:] != s_sorted[:-1])
+        first = np.flatnonzero(new_group)
+        last = np.append(first[1:] - 1, len(s) - 1)
+        gid = np.cumsum(new_group) - 1
+        avg_rank = ((p[first] + p[last]) / 2.0)[gid]
+        sum_pos = np.bincount(imp_sorted, weights=y[order] * avg_rank, minlength=n_imp)
+        auc_v = (sum_pos - n_pos * (n_pos + 1) / 2.0) / (n_pos * n_neg)
+        out["auc"] = np.where((n_pos > 0) & (n_neg > 0), auc_v, np.nan)
+    return {m: out[m] for m in METRIC_NAMES}
+
+
+def to_flat(
+    rows: Iterable[Sequence[float] | NDArray[np.generic]],
+) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
+    """List of per-impression arrays -> (flat values, offsets)."""
+    arrays = [np.asarray(r, dtype=np.float64) for r in rows]
+    offsets = np.zeros(len(arrays) + 1, dtype=np.int64)
+    offsets[1:] = np.cumsum([len(a) for a in arrays])
+    flat = np.concatenate(arrays) if arrays else np.empty(0)
+    return flat, offsets
+
+
 def per_impression(
     labels: Iterable[Sequence[int] | NDArray[np.integer]],
     scores: Iterable[Sequence[float] | NDArray[np.floating]],
 ) -> dict[str, FloatArray]:
     """Metric arrays, one value per impression (NaN where undefined)."""
-    rows = [
-        impression_metrics(np.asarray(y), np.asarray(s, dtype=np.float64))
-        for y, s in zip(labels, scores, strict=True)
-    ]
-    return {m: np.array([r[m] for r in rows], dtype=np.float64) for m in METRIC_NAMES}
+    y, offsets = to_flat(labels)
+    s, offsets_s = to_flat(scores)
+    if not np.array_equal(offsets, offsets_s):
+        raise ValueError("labels and scores have different impression lengths")
+    return flat_metrics(y, s, offsets)
 
 
 def mean_metrics(per_imp: dict[str, FloatArray]) -> dict[str, float]:

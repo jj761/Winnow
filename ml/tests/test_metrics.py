@@ -96,3 +96,33 @@ def test_ties_are_deterministic() -> None:
     scores = np.zeros(4)
     assert mrr(labels, scores) == mrr(labels, scores)
     assert mrr(labels, scores) == pytest.approx((1 / 1 + 1 / 4) / 2)  # stable: input order
+
+
+# --- vectorized implementation == scalar reference (ties included)
+@given(st.lists(_impression(distinct=False), min_size=1, max_size=8))
+@settings(max_examples=200)
+def test_flat_metrics_match_scalar(imps: list[tuple[np.ndarray, np.ndarray]]) -> None:
+    from winnow_ml.eval.metrics import flat_metrics, impression_metrics, to_flat
+
+    y, offsets = to_flat([lab for lab, _ in imps])
+    s, _ = to_flat([sc for _, sc in imps])
+    flat = flat_metrics(y, s, offsets)
+    for j, (lab, sc) in enumerate(imps):
+        ref = impression_metrics(lab, sc)
+        for name, value in ref.items():
+            assert flat[name][j] == pytest.approx(value, abs=1e-12), name
+
+
+def test_flat_metrics_undefined_and_empty() -> None:
+    from winnow_ml.eval.metrics import flat_metrics
+
+    y = np.array([1, 1, 0, 0, 1, 0], dtype=np.int8)
+    s = np.array([0.3, 0.2, 0.5, 0.1, 0.9, 0.1])
+    offsets = np.array([0, 2, 4, 4, 6])  # all-click, all-skip, empty, normal
+    m = flat_metrics(y, s, offsets)
+    assert math.isnan(m["auc"][0]) and m["mrr"][0] == pytest.approx(0.75)  # (1/1 + 1/2) / 2
+    assert all(math.isnan(m[k][1]) for k in m)
+    assert all(math.isnan(m[k][2]) for k in m)
+    assert m["auc"][3] == 1.0 and m["ndcg@10"][3] == 1.0
+    with pytest.raises(ValueError):
+        flat_metrics(np.array([2, 0]), np.array([0.1, 0.2]), np.array([0, 2]))
