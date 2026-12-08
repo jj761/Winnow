@@ -51,5 +51,34 @@ def data_synth(
     typer.echo(f"wrote {target}")
 
 
+DatasetOpt = Annotated[str, typer.Option("--dataset", "-d", help="mini | mind-small | mind-large")]
+
+
+@data_app.command("download")
+def data_download(
+    dataset: DatasetOpt = "mind-small",
+    base_url: Annotated[
+        str | None, typer.Option(help="Override the download host (if MIND moved).")
+    ] = None,
+) -> None:
+    """Download + verify + extract MIND (requires data/LICENSE_ACCEPTED)."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.download import (
+        DEFAULT_BASE_URL,
+        AccessDenied,
+        LicenseNotAccepted,
+        download_dataset,
+    )
+
+    spec = get_dataset(dataset)
+    if not spec.zips:
+        raise typer.BadParameter(f"{dataset} is not downloadable")
+    try:
+        download_dataset(spec.zips, base_url or DEFAULT_BASE_URL)
+    except (LicenseNotAccepted, AccessDenied) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2) from e
+
+
 if __name__ == "__main__":
     app()
