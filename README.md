@@ -90,7 +90,7 @@ Raw and processed data live under `data/` and models under `models/`. Both are g
 
 ## Results so far
 
-Validation reports and EDA for MIND-small and MIND-large are in `results/`, with a summary (row counts, cold-start shares, history semantics) in [docs/DATA.md](docs/DATA.md). Model results arrive with the baselines and models.
+Validation reports and EDA for MIND-small and MIND-large are in `results/`, with a summary (row counts, cold-start shares, history semantics) in [docs/DATA.md](docs/DATA.md). The text-encoder bake-off (content-cosine baseline on the validation split) chose MiniLM-L6-v2 over bge-small-en-v1.5 on both datasets: nDCG@10 0.375 vs 0.366 on MIND-large, with results in `results/metrics/encoder_bakeoff_mind-{small,large}.json` and a breakdown by seen and new articles in DATA.md. Model results arrive with the baselines and models.
 
 ## Data license
 

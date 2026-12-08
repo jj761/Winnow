@@ -19,6 +19,7 @@ uv run winnow data eda -d mind-small
 ```powershell
 uv run winnow data encoder-bakeoff -d mind-small
 ```
+`encoder-bakeoff` embeds with every pinned encoder that has no cached embeddings yet, then scores them.
 Repeat with `-d mind-large`. `-d mini` runs the same pipeline on the synthetic fixture.
 
 | Step | Output |
@@ -85,3 +86,29 @@ The impression counts match the published MIND numbers exactly. Every `winnow da
 
 ### EDA
 See `results/tables/eda_mind-{small,large}.md` and `results/figures/eda_mind-*`. On MIND-large, the top 1% of clicked articles receive a large share of all clicks (a long tail). `news`, `lifestyle` and `sports` dominate impressions, and `sports`, `music` and `tv` have the highest CTR.
+
+### Text embeddings and encoder bake-off
+Both pinned encoders embedded every article of both datasets (`text_emb.<encoder>.npy`: float16, L2-normalized, row 0 = padding, with a manifest holding the model revision and checksums). Wall-clock time on this laptop (i7-1255U, CPU only):
+
+| Encoder | MIND-small (65,238 articles) | MIND-large (104,151 articles) |
+|---|---|---|
+| MiniLM-L6-v2 | about 12 min | 75 min (23 articles/s) |
+| bge-small-en-v1.5 | about 50 min | 118 min (15 articles/s) |
+
+The bake-off scores the **content-cosine** baseline (candidate embedding vs the mean of the user's history embeddings) on **val** only. Full results: `results/metrics/encoder_bakeoff_mind-{small,large}.json`.
+
+| Val | MIND-small MiniLM | MIND-small bge-small | MIND-large MiniLM | MIND-large bge-small |
+|---|---|---|---|---|
+| impressions | 30,270 | 30,270 | 431,517 | 431,517 |
+| AUC | **0.6389** | 0.6249 | **0.6351** | 0.6227 |
+| MRR | **0.2945** | 0.2879 | **0.2945** | 0.2878 |
+| nDCG@5 | **0.3164** | 0.3068 | **0.3166** | 0.3071 |
+| nDCG@10 | **0.3756** | 0.3650 | **0.3752** | 0.3655 |
+| seen nDCG@10 | **0.3774** (20,263) | 0.3729 | **0.3784** (404,948) | 0.3680 |
+| seen AUC | **0.6297** | 0.6190 | **0.6358** | 0.6230 |
+| new nDCG@10 | **0.5733** (13,314) | 0.5445 | **0.6248** (34,922) | 0.6168 |
+| new AUC | **0.6602** | 0.6236 | **0.6180** | 0.6095 |
+
+**Slices.** A candidate is *seen* if it appears in a train-split impression or in a train-file history, the same definition `winnow data validate` uses; otherwise it is *new*. Each impression is restricted to the candidates of the slice, and impressions left without at least one click and one non-click are dropped, so every metric is defined (the slice size is in brackets). New-slice lists are much shorter than full lists, so compare encoders within a slice, not slices with each other.
+
+**Result.** MiniLM wins on both datasets, on every metric and on both slices, and embeds about 1.6x faster. It stays the default in `config/text_encoder.yaml`. Confidence intervals are not computed here; the bootstrap arrives with the evaluation harness.
