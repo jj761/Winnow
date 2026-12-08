@@ -1,0 +1,55 @@
+"""The `winnow` command-line interface.
+
+Command groups are added milestone by milestone. Only implemented
+commands are registered, so `winnow --help` always shows what actually works.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+app = typer.Typer(
+    name="winnow",
+    help="Winnow: two-stage news recommender. Offline ML pipeline and project tooling.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+
+data_app = typer.Typer(help="Data pipeline (MIND + synthetic fixtures).", no_args_is_help=True)
+app.add_typer(data_app, name="data")
+
+
+@app.command()
+def check(
+    no_types: Annotated[bool, typer.Option("--no-types", help="Skip pyright (faster).")] = False,
+) -> None:
+    """Lint, format check, type check and tests. Must be green before every commit."""
+    from winnow_ml.check import run_check
+
+    raise typer.Exit(run_check(include_types=not no_types))
+
+
+@data_app.command("synth")
+def data_synth(
+    out: Annotated[
+        Path | None,
+        typer.Option(help="Output dir. Default: tests/fixtures/mini_mind"),
+    ] = None,
+    seed: Annotated[int, typer.Option(help="RNG seed (the committed fixtures use 0).")] = 0,
+) -> None:
+    """Generate the synthetic mini-MIND fixtures (MIND format, fake users/articles)."""
+    from winnow_ml.data.synth import SynthConfig, write_mini_mind
+    from winnow_ml.paths import fixtures_dir
+
+    target = out or fixtures_dir() / "mini_mind"
+    summary = write_mini_mind(target, SynthConfig(seed=seed))
+    for key, value in summary.items():
+        typer.echo(f"{key:>24}: {value}")
+    typer.echo(f"wrote {target}")
+
+
+if __name__ == "__main__":
+    app()
