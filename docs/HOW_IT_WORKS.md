@@ -49,6 +49,28 @@ There are two halves, each with its own package manager.
 - **MRR:** 1 / the position of the first click, averaged over clicks.
 - **nDCG@k:** credit for clicks near the top of the first k, with less credit the lower they sit.
 
+## M2 — A fair scoreboard before any real model
+Before building Winnow's own models, we need a trustworthy way to score any recommender and a few simple opponents to beat.
+
+**The scoreboard.** For every impression, the model gives each shown article a score. We sort by score and ask how high the clicked articles landed (AUC, MRR, nDCG, as in M1). The same code also reports:
+- **seen vs new articles**, because brand-new articles are where most recommenders fail;
+- **per category**;
+- **retrieval recall**: out of all articles that day (or all articles that exist), is the clicked one in the model's top 100 or 500?
+- **diversity**: how different from each other the top 10 articles are;
+- **calibration**: when a model says "20% chance of a click", do about 20% get clicked?
+
+**The opponents (baselines).**
+- **Random** is the floor.
+- **Popularity** recommends what many people clicked. One version only knows the training days (setting S). Another knows clicks from the last 24 hours as they happen (setting O, like a live site).
+- **Content-cosine** recommends articles whose text looks like what you read before.
+- **BPR-MF** is classic collaborative filtering: "people who clicked what you clicked also clicked this". It learns one vector per article id, so it knows nothing about an article it never saw in training. That is the cold-start problem Winnow's text-based models are built to fix.
+
+**Honest error bars.** One user's impressions are related (same person, same tastes), so we never treat them as independent. To get a range for each number, we resample whole users 2,000 times and see how much the result moves (a *cluster bootstrap*). When two models are compared, we compare them on the same impressions and get a range for the difference; if that range excludes zero, the difference is real.
+
+**What the scoreboard says (validation day, MIND-large).** Content-cosine is the opponent to beat: nDCG@10 0.375 against 0.285 for popularity and 0.265 for random. BPR-MF barely beats random (0.271): most clicks on a news site go to articles too new for an id-based model to know. Popularity with live 24-hour counts reaches 0.363, which shows how much fresh click data is worth; Winnow's live features (M3) use exactly that. Full tables are in [RESULTS.md](RESULTS.md).
+
+**No peeking at the exam.** Everything is tuned on the validation day. The test day stays locked in code: evaluating it refuses to run unless the commit is tagged as frozen (`offline-freeze-1`). After that, each configuration is tested exactly once.
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

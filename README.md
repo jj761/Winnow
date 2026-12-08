@@ -90,7 +90,7 @@ Raw and processed data live under `data/` and models under `models/`. Both are g
 
 ## Results so far
 
-Validation reports and EDA for MIND-small and MIND-large are in `results/`, with a summary (row counts, cold-start shares, history semantics) in [docs/DATA.md](docs/DATA.md). The text-encoder bake-off (content-cosine baseline on the validation split) chose MiniLM-L6-v2 over bge-small-en-v1.5 on both datasets: nDCG@10 0.375 vs 0.366 on MIND-large, with results in `results/metrics/encoder_bakeoff_mind-{small,large}.json` and a breakdown by seen and new articles in DATA.md. Model results arrive with the baselines and models.
+Validation reports and EDA for MIND-small and MIND-large are in `results/`, with a summary (row counts, cold-start shares, history semantics) in [docs/DATA.md](docs/DATA.md). The text-encoder bake-off (content-cosine baseline on the validation split) chose MiniLM-L6-v2 over bge-small-en-v1.5 on both datasets: nDCG@10 0.375 vs 0.366 on MIND-large, with results in `results/metrics/encoder_bakeoff_mind-{small,large}.json` and a breakdown by seen and new articles in DATA.md. Baselines on the validation split (MIND-large, nDCG@10 with 95% cluster-bootstrap intervals over users): content-cosine 0.375 [0.374, 0.376], popularity 0.285, BPR-MF 0.271 ± 0.001 over 3 seeds, random 0.265. Popularity with live as-of counts from the previous 24 hours, a separate setting, reaches 0.363. All tables, slices, retrieval recall, diversity and calibration are in [docs/RESULTS.md](docs/RESULTS.md), and the protocol is in [docs/EVAL_PROTOCOL.md](docs/EVAL_PROTOCOL.md).
 
 ## Data license
 
