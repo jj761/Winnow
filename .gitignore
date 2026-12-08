@@ -1,0 +1,48 @@
+# --- data & models (MIND license: never commit raw or derived row-level data) ---
+/data/
+/models/
+!/tests/fixtures/**
+
+# results/ is committed, except artifacts from the synthetic fixture dataset
+/results/**/*_mini.*
+/results/**/*_mini_*
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# --- Node ---
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+apps/web/dist/
+apps/api/dist/
+packages/ts/*/dist/
+playwright-report/
+test-results/
+
+# --- env / secrets ---
+.env
+.env.*
+!.env.example
+
+# --- ONNX outside fixtures ---
+*.onnx
+!tests/fixtures/**/*.onnx
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
