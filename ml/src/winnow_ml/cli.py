@@ -80,5 +80,26 @@ def data_download(
         raise typer.Exit(2) from e
 
 
+@data_app.command("prepare")
+def data_prepare(dataset: DatasetOpt = "mini") -> None:
+    """Parse MIND TSVs into typed parquet tables, splits and day pools."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.prepare import prepare
+
+    prepare(get_dataset(dataset))
+
+
+@data_app.command("validate")
+def data_validate(dataset: DatasetOpt = "mini") -> None:
+    """Integrity checks on prepared data. Exits non-zero on any failure."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.validate import print_report, validate, write_report
+
+    rep = validate(get_dataset(dataset))
+    print_report(rep)
+    typer.echo(f"report: {write_report(rep)}")
+    raise typer.Exit(0 if rep.ok else 1)
+
+
 if __name__ == "__main__":
     app()
