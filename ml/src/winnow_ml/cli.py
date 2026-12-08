@@ -101,5 +101,14 @@ def data_validate(dataset: DatasetOpt = "mini") -> None:
     raise typer.Exit(0 if rep.ok else 1)
 
 
+@data_app.command("eda")
+def data_eda(dataset: DatasetOpt = "mini") -> None:
+    """Descriptive tables and figures -> results/tables, results/figures."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.eda import run_eda
+
+    typer.echo(f"wrote {run_eda(get_dataset(dataset))}")
+
+
 if __name__ == "__main__":
     app()
