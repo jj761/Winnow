@@ -88,3 +88,24 @@ def test_content_cosine_beats_random(processed: Path) -> None:
     metrics = content_cosine.evaluate(processed, "val", mat)
     assert metrics["auc"] > 0.6
     assert metrics["n_impressions"] == 355
+
+
+def test_content_cosine_seen_new_slices(processed: Path) -> None:
+    mat = np.load(emb_path(processed, "fake"))
+    m = content_cosine.evaluate(processed, "val", mat, slices=True)
+    for name in ("seen", "new"):
+        assert 0 < m[f"{name}/n_impressions"] <= m["n_impressions"]
+        assert m[f"{name}/n_auc_undefined"] == 0, "degenerate impressions must be dropped"
+    mask = content_cosine.seen_mask(processed)
+    assert not mask[0], "padding row is never seen"
+    assert mask.sum() < len(mask) - 1, "the fixture has articles unseen in train"
+
+
+def test_slice_drops_degenerate_lists() -> None:
+    labels = [np.array([1, 0, 0], dtype=np.int8), np.array([1, 0], dtype=np.int8)]
+    scores = [np.array([0.9, 0.1, 0.5]), np.array([0.2, 0.3])]
+    cands = [np.array([1, 2, 3]), np.array([1, 2])]
+    keep = np.array([False, True, False, True])  # keeps news 1 and 3
+    sl, ss = content_cosine._slice(labels, scores, cands, keep)  # pyright: ignore[reportPrivateUsage]
+    assert len(sl) == 1, "impression 2 keeps only a click, so it is dropped"
+    assert sl[0].tolist() == [1, 0] and ss[0].tolist() == [0.9, 0.5]

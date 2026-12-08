@@ -1,6 +1,7 @@
-"""Encoder bake-off: content-cosine nDCG@10 on val for each candidate
-encoder. The winner becomes ``default`` in config/text_encoder.yaml (recorded in
-DECISIONS.md). Validation split only: the test split is never used for choices.
+"""Encoder bake-off: content-cosine metrics on val for each candidate encoder, overall and
+split into seen / new candidates. The winner by nDCG@10 becomes ``default`` in
+config/text_encoder.yaml (recorded in DECISIONS.md). Validation split only: the test split is
+never used for choices.
 """
 
 from __future__ import annotations
@@ -22,6 +23,6 @@ def run_bakeoff(processed: Path) -> dict[str, dict[str, float]]:
             print(f"[bakeoff] embedding with {enc.key} ({enc.name})", flush=True)
             embed_dataset(processed, enc)
         emb = np.load(path, mmap_mode="r")
-        results[enc.key] = content_cosine.evaluate(processed, "val", emb)
+        results[enc.key] = content_cosine.evaluate(processed, "val", emb, slices=True)
         print(f"[bakeoff] {enc.key}: " + ", ".join(f"{k}={v:.4f}" for k, v in results[enc.key].items()), flush=True)
     return results

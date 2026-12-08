@@ -52,6 +52,59 @@ def score_split(
     return labels, scores
 
 
-def evaluate(processed: Path, split: str, emb: NDArray[np.floating]) -> dict[str, float]:
+def seen_mask(processed: Path) -> NDArray[np.bool_]:
+    """Boolean mask over ``news_idx``: True if the article appears in a train impression or in
+    a train-file history (the same "seen" definition `winnow data validate` uses)."""
+    n_rows = pl.scan_parquet(processed / "news.parquet").select(pl.col("news_idx").max()).collect().item() + 1
+    cands = (
+        pl.scan_parquet(processed / "impressions.parquet")
+        .filter(pl.col("split") == "train")
+        .select(pl.col("cand_idx").explode())
+    )
+    hist = (
+        pl.scan_parquet(processed / "history.parquet")
+        .filter(pl.col("src") == "train")
+        .select(pl.col("hist_idx").explode().alias("cand_idx"))
+    )
+    ids = pl.concat([cands, hist]).drop_nulls().unique().collect()["cand_idx"].to_numpy()
+    mask = np.zeros(n_rows, dtype=np.bool_)
+    mask[ids] = True
+    return mask
+
+
+def _slice(
+    labels: list[NDArray[np.int8]],
+    scores: list[NDArray[np.float64]],
+    cands: list[NDArray[np.int64]],
+    keep: NDArray[np.bool_],
+) -> tuple[list[NDArray[np.int8]], list[NDArray[np.float64]]]:
+    """Restrict each impression to the candidates where ``keep[cand]`` holds. Impressions whose
+    restricted list lacks a click or a non-click are dropped: every metric is then defined, and
+    all-positive lists cannot inflate nDCG."""
+    out_l: list[NDArray[np.int8]] = []
+    out_s: list[NDArray[np.float64]] = []
+    for y, s, c in zip(labels, scores, cands, strict=True):
+        m = keep[c]
+        ym = y[m]
+        if 0 < int(ym.sum()) < len(ym):
+            out_l.append(ym)
+            out_s.append(s[m])
+    return out_l, out_s
+
+
+def evaluate(
+    processed: Path, split: str, emb: NDArray[np.floating], slices: bool = False
+) -> dict[str, float]:
+    """Mean metrics over the split. With ``slices``, also ``seen/<metric>`` and ``new/<metric>``:
+    the same scores restricted to candidates seen / unseen in train."""
     labels, scores = score_split(processed, split, emb)
-    return mean_metrics(per_impression(labels, scores))
+    out = mean_metrics(per_impression(labels, scores))
+    if slices:
+        imps = pl.read_parquet(processed / "impressions.parquet", columns=["split", "cand_idx"])
+        cands = [np.asarray(c) for c in imps.filter(pl.col("split") == split)["cand_idx"].to_list()]
+        seen = seen_mask(processed)
+        for name, keep in (("seen", seen), ("new", ~seen)):
+            sl, ss = _slice(labels, scores, cands, keep)
+            for k, v in mean_metrics(per_impression(sl, ss)).items():
+                out[f"{name}/{k}"] = v
+    return out
