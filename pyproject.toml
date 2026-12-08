@@ -1,0 +1,83 @@
+[project]
+name = "winnow-workspace"
+version = "0.0.0"
+description = "Winnow uv workspace root (not a package)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "winnow-core",
+  "winnow-ml",
+  "winnow-recsvc",
+  "winnow-ingest",
+  "winnow-featurizer",
+]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.8",
+  "pyright>=1.1.390",
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-timeout>=2.3",
+  "hypothesis>=6.120",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.uv.workspace]
+members = [
+  "packages/py/winnow_core",
+  "ml",
+  "services/recsvc",
+  "services/ingest",
+  "services/featurizer",
+]
+
+[tool.uv.sources]
+winnow-core = { workspace = true }
+winnow-ml = { workspace = true }
+winnow-recsvc = { workspace = true }
+winnow-ingest = { workspace = true }
+winnow-featurizer = { workspace = true }
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data", "models", "node_modules", "apps", "packages/ts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501"]  # line length is handled by the formatter
+
+[tool.ruff.lint.isort]
+known-first-party = ["winnow_core", "winnow_ml", "winnow_recsvc", "winnow_ingest", "winnow_featurizer"]
+
+# ---------------------------------------------------------------- pyright
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+include = ["packages/py", "ml", "services", "tests"]
+exclude = ["**/node_modules", "**/__pycache__", "data", "models", ".venv"]
+strict = ["packages/py/winnow_core/src"]
+venvPath = "."
+venv = ".venv"
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --import-mode=importlib"
+testpaths = ["packages/py/winnow_core/tests", "ml/tests", "services", "tests"]
+markers = [
+  "slow: long-running tests (excluded from `winnow check`)",
+  "redis: needs a reachable Redis (REDIS_TEST_URL)",
+  "integration: needs the docker compose stack",
+]
+timeout = 300
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,12 @@
+[project]
+name = "winnow-featurizer"
+version = "0.1.0"
+description = "Winnow online featurizer (Redis Stream -> feature state). Built in M7."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "winnow-core",
+]
+
+[build-system]
+requires = ["uv_build>=0.10,<0.11"]
+build-backend = "uv_build"

@@ -1,0 +1,31 @@
+[project]
+name = "winnow-ml"
+version = "0.1.0"
+description = "Winnow offline ML: data pipeline, models, training, evaluation, export. Provides the `winnow` CLI."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "winnow-core",
+  "torch>=2.5",
+  "sentence-transformers>=3.3",
+  "numpy>=2.1",
+  "polars>=1.17",
+  "pyarrow>=18",
+  "scikit-learn>=1.6",
+  "faiss-cpu>=1.16.1",
+  "onnx>=1.17",
+  "onnxruntime>=1.20",
+  "matplotlib>=3.9",
+  "typer>=0.15",
+  "pydantic>=2.10",
+  "pyyaml>=6.0",
+  "httpx>=0.28",
+  "joblib>=1.4",
+  "psutil>=7.2.2",
+]
+
+[project.scripts]
+winnow = "winnow_ml.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.10,<0.11"]
+build-backend = "uv_build"

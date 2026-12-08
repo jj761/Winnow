@@ -1,0 +1,12 @@
+[project]
+name = "winnow-core"
+version = "0.1.0"
+description = "Winnow shared core: schemas, point-in-time features, re-ranking, interleaving (used offline and online)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "numpy>=2.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.10,<0.11"]
+build-backend = "uv_build"

@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.svg text
+*.onnx binary
+*.npy binary
+*.parquet binary
+*.joblib binary
+*.zip binary
