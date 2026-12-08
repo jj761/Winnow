@@ -1,0 +1,53 @@
+{
+  "generator": "winnow_ml.data.synth",
+  "config": {
+    "seed": 0,
+    "n_users": 300,
+    "n_new_dev_users": 40,
+    "n_old_articles": 250,
+    "n_live_articles": 600,
+    "article_lifetime_days": 3,
+    "imps_per_user_day": 1.2,
+    "min_candidates": 5,
+    "max_candidates": 25,
+    "base_logit": -3.0,
+    "favourite_boost": 2.5,
+    "quality_weight": 0.6,
+    "category_weights": [
+      3.0,
+      3.0,
+      1.5,
+      2.0,
+      1.0,
+      1.2,
+      1.0,
+      1.0,
+      1.5,
+      0.8,
+      0.8,
+      1.0,
+      1.0,
+      1.5,
+      0.4
+    ]
+  },
+  "summary": {
+    "train_impressions": 2119,
+    "train_users": 300,
+    "train_news": 756,
+    "train_candidates": 32404,
+    "train_ctr": 0.1356,
+    "dev_impressions": 387,
+    "dev_users": 249,
+    "dev_news": 525,
+    "dev_candidates": 5723,
+    "dev_ctr": 0.1277,
+    "dev_new_candidate_share": 0.3409
+  },
+  "sha256": {
+    "train/behaviors.tsv": "55e86b4dad9c06f2108b4ef5a6caf07630387901e46d027bfb6acbbabc3c51fb",
+    "train/news.tsv": "cc271af70cbffbd5249106c22d148f62d0d341fdfbff1214cf8df3fc303e4f2a",
+    "dev/behaviors.tsv": "15d59f6473b73b2282f331f6d0b694b7d8b4b6ebdbc93e8a89fd713c045764a1",
+    "dev/news.tsv": "356b6452f498456b23ce237819c100ad17605789ab894090512e4b425cbd26b9"
+  }
+}
