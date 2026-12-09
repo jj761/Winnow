@@ -228,6 +228,45 @@ def _bakeoff_section(root: Path) -> list[str]:
     return lines
 
 
+def _classifier_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for ds in DATASETS:
+        p = root / "results" / "metrics" / f"category_clf_{ds}.json"
+        if not p.exists():
+            continue
+        r = json.loads(p.read_text(encoding="utf-8"))
+        rows = [
+            [
+                task,
+                f"{len(r[task]['classes'])}",
+                f"{r[task]['C']:g}",
+                _f(r[task]["holdout"]["accuracy"]),
+                _f(r[task]["holdout"]["macro_f1"]),
+                _f(r[task]["cross_fitted"]["accuracy"]),
+                _f(r[task]["cross_fitted"]["macro_f1"]),
+            ]
+            for task in ("category", "subcategory")
+        ]
+        lines += [
+            f"{ds} ({r['n_articles']:,} articles, encoder {r.get('encoder', 'n/a')}):",
+            "",
+            *_table(
+                [
+                    "Task",
+                    "classes",
+                    "C",
+                    "holdout accuracy",
+                    "holdout macro-F1",
+                    "cross-fitted accuracy",
+                    "cross-fitted macro-F1",
+                ],
+                rows,
+            ),
+            "",
+        ]
+    return lines
+
+
 def _reference_section(root: Path) -> list[str]:
     p = root / "results" / "reference" / "mind_paper_table3.yaml"
     if not p.exists():
@@ -279,6 +318,17 @@ def render(root: Path | None = None) -> str:
             "content-cosine on val; details in [DATA.md](DATA.md).",
             "",
             *bake,
+        ]
+    clf = _classifier_section(root)
+    if clf:
+        lines += [
+            "## Category classifier",
+            "",
+            "Logistic regression on text embeddings; features use the cross-fitted predictions "
+            "(each article predicted by a model that never saw it). Holdout: a stratified 10% "
+            "of articles never used for fitting.",
+            "",
+            *clf,
         ]
     lines += _reference_section(root)
     return "\n".join(lines).rstrip() + "\n"

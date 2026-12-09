@@ -62,8 +62,13 @@ Published numbers (the MIND paper's Table 3: NRMS, NAML, LSTUR and others) are q
 - **Popularity-O** counts only events with `time < t`; events at the same timestamp are excluded too. Two tests guard this:
   - the window counts match a brute-force count;
   - flipping every label at or after a cut-off leaves every earlier score unchanged.
-- **Features (M3):** the point-in-time builder never reads an event at or after the impression time (a hypothesis property test). Normalization statistics are fit on train only.
-- **Category classifier (M3):** cross-fitted, so no article's category feature comes from a model trained on its label.
+- **Features (M3):** impressions with the same timestamp get their features before any of their events is applied. Property tests on random event logs check that:
+  - changing any event at or after time t (labels, or an extra impression) leaves every feature at or before t unchanged, in both settings;
+  - in setting S, val features ignore all val and test labels, and test features ignore test labels;
+  - train features are the same in settings S and O;
+  - the in-memory and Redis backends give bit-identical features.
+- **Normalization:** statistics are computed from the train table only (tested by changing a val table and recomputing).
+- **Category classifier (M3):** cross-fitted, so no article's category feature comes from a model trained on its label. The test refits each fold's model and checks it never saw its fold.
 - **Hyperparameters:** chosen on val only. Values chosen on val are written to `config/` before any test run.
 
 ## Freeze protocol
@@ -79,12 +84,25 @@ Published numbers (the MIND paper's Table 3: NRMS, NAML, LSTUR and others) are q
 uv run winnow eval baselines -d mind-large --split val
 ```
 ```powershell
+uv run winnow train category-clf -d mind-large
+```
+```powershell
+uv run winnow features build -d mind-large --setting S
+```
+```powershell
+uv run winnow features build -d mind-large --setting O --skip-train
+```
+```powershell
 uv run winnow report
 ```
+The classifier must run before the feature builds (category features use its predictions). S writes the train table; O with `--skip-train` can run at the same time.
 
 | Output | Content |
 |---|---|
 | `results/metrics/baselines_<dataset>_<split>.json` | aggregates per model and seed, CIs, differences, training info |
 | `results/figures/calibration_<dataset>_<split>_<model>.png` | reliability diagrams |
 | `data/processed/<dataset>/eval/<split>/<model>.npz` | per-impression metrics for later paired tests (row-level, never committed) |
+| `results/metrics/category_clf_<dataset>.json` | classifier C search, holdout and cross-fitted accuracy / macro-F1 |
+| `results/metrics/features_<dataset>_<setting>.json` | row counts, timing, peak RAM, normalization statistics, per-feature summaries |
+| `data/processed/<dataset>/news_pred_cat.parquet`, `features/` | cross-fitted predictions and feature tables (row-level, never committed) |
 | `docs/RESULTS.md` | generated summary |

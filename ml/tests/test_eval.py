@@ -11,8 +11,6 @@ import numpy as np
 import polars as pl
 import pytest
 
-from winnow_ml.data.datasets import get_dataset
-from winnow_ml.data.prepare import prepare
 from winnow_ml.eval.calibration import ece, reliability
 from winnow_ml.eval.data import load_split, seen_mask
 from winnow_ml.eval.diversity import topk_diversity
@@ -22,27 +20,6 @@ from winnow_ml.eval.retrieval import click_ranks
 from winnow_ml.eval.stats import cluster_bootstrap, seed_summary
 from winnow_ml.models.baselines import bpr_mf, popularity
 from winnow_ml.models.baselines.base import EvalContext
-
-
-@pytest.fixture(scope="module")
-def processed(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    out = tmp_path_factory.mktemp("eval") / "mini"
-    prepare(get_dataset("mini"), out)
-    return out
-
-
-@pytest.fixture(scope="module")
-def topic_emb(processed: Path) -> np.ndarray:
-    """Category one-hot plus noise, unit length: a topical embedding without a real encoder."""
-    news = pl.read_parquet(processed / "news.parquet", columns=["news_idx", "category"])
-    cats = sorted(news["category"].unique().to_list())
-    rng = np.random.default_rng(0)
-    emb = np.zeros((int(news["news_idx"].max()) + 1, len(cats) + 4), dtype=np.float32)  # type: ignore[arg-type]
-    for idx, cat in news.iter_rows():
-        emb[idx, cats.index(cat)] = 1.0
-        emb[idx, len(cats) :] = rng.normal(0, 0.3, 4)
-    emb[1:] /= np.linalg.norm(emb[1:], axis=1, keepdims=True)
-    return emb.astype(np.float16)
 
 
 # ---------------------------------------------------------------- slices

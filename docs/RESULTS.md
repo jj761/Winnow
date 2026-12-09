@@ -174,6 +174,24 @@ mind-small (val, chosen: **minilm**):
 | minilm | 0.6389 | 0.3756 | 0.3774 | 0.5733 |
 | bge-small | 0.6249 | 0.3650 | 0.3729 | 0.5445 |
 
+## Category classifier
+
+Logistic regression on text embeddings; features use the cross-fitted predictions (each article predicted by a model that never saw it). Holdout: a stratified 10% of articles never used for fitting.
+
+mind-large (104,151 articles, encoder minilm):
+
+| Task | classes | C | holdout accuracy | holdout macro-F1 | cross-fitted accuracy | cross-fitted macro-F1 |
+|---|---|---|---|---|---|---|
+| category | 15 | 0.1 | 0.7478 | 0.6035 | 0.7454 | 0.5804 |
+| subcategory | 61 | 0.01 | 0.5925 | 0.5162 | 0.5994 | 0.5198 |
+
+mind-small (65,238 articles, encoder minilm):
+
+| Task | classes | C | holdout accuracy | holdout macro-F1 | cross-fitted accuracy | cross-fitted macro-F1 |
+|---|---|---|---|---|---|---|
+| category | 15 | 0.1 | 0.7557 | 0.5965 | 0.7549 | 0.5897 |
+| subcategory | 61 | 0.01 | 0.6009 | 0.5188 | 0.5965 | 0.5061 |
+
 ## Published reference numbers (context only)
 
 From Wu et al., "MIND: A Large-scale Dataset for News Recommendation", ACL 2020, https://aclanthology.org/2020.acl-main.331.pdf, Table 3: Results on the test set of the MIND dataset. Overlap users mean the users included in training set. Values in percent; each experiment repeated 10 times.

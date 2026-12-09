@@ -1,5 +1,6 @@
 # Winnow dev stack. M0: storage only. recsvc, ingest, featurizer, api and web are added in
-# their milestones (M7-M9). Ports bind to localhost only.
+# their milestones (M7-M9). Ports bind to localhost only;
+# WINNOW_PG_PORT / WINNOW_REDIS_PORT move them when another stack holds 5432 / 6379.
 name: winnow
 
 services:
@@ -10,7 +11,7 @@ services:
       POSTGRES_PASSWORD: winnow
       POSTGRES_DB: winnow
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${WINNOW_PG_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,7 +24,7 @@ services:
     image: redis:7
     command: ['redis-server', '--appendonly', 'yes']
     ports:
-      - '127.0.0.1:6379:6379'
+      - '127.0.0.1:${WINNOW_REDIS_PORT:-6379}:6379'
     volumes:
       - redisdata:/data
     healthcheck:

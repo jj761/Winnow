@@ -24,6 +24,10 @@ eval_app = typer.Typer(
     help="Offline evaluation (val; test only on a freeze tag).", no_args_is_help=True
 )
 app.add_typer(eval_app, name="eval")
+train_app = typer.Typer(help="Model training.", no_args_is_help=True)
+app.add_typer(train_app, name="train")
+features_app = typer.Typer(help="Point-in-time feature tables.", no_args_is_help=True)
+app.add_typer(features_app, name="features")
 
 
 @app.command()
@@ -178,6 +182,65 @@ def eval_baselines(
     except LockedSplitError as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(2) from e
+
+
+@train_app.command("category-clf")
+def train_category_clf(
+    dataset: DatasetOpt = "mini",
+    encoder: Annotated[str | None, typer.Option(help="Text encoder (default: config)")] = None,
+) -> None:
+    """Category and subcategory classifiers with cross-fitted predictions for every article."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.embed import get_encoder, load_embeddings
+    from winnow_ml.models.category_clf import train_category_clf as train
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.util import write_json
+
+    ds = get_dataset(dataset)
+    enc = get_encoder(encoder)
+    typer.echo(f"[category-clf] {dataset}, encoder {enc.key}")
+    metrics = train(
+        ds.processed_dir,
+        load_embeddings(ds.processed_dir, enc.key),
+        models_dir() / "category_clf" / dataset,
+    )
+    metrics["encoder"] = enc.key
+    out = repo_root() / "results" / "metrics" / f"category_clf_{dataset}.json"
+    write_json(out, metrics)
+    typer.echo(f"wrote {out}")
+
+
+@features_app.command("build")
+def features_build(
+    dataset: DatasetOpt = "mini",
+    setting: Annotated[str, typer.Option("--setting", help="S | O")] = "S",
+    rebuild_train: Annotated[
+        bool, typer.Option("--rebuild-train", help="Rebuild train features too.")
+    ] = False,
+    skip_train: Annotated[
+        bool,
+        typer.Option(
+            "--skip-train", help="Never write train features (to run beside the build that does)."
+        ),
+    ] = False,
+) -> None:
+    """Replay events in time order and write as-of feature tables for one setting."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.embed import load_embeddings
+    from winnow_ml.features.build import build_features, summary
+    from winnow_ml.paths import repo_root
+    from winnow_ml.util import write_json
+
+    ds = get_dataset(dataset)
+    manifest = build_features(
+        ds.processed_dir, setting, load_embeddings(ds.processed_dir), rebuild_train, skip_train
+    )
+    manifest["summary"] = {
+        split: summary(ds.processed_dir, setting, split) for split in manifest["rows"]
+    }
+    out = repo_root() / "results" / "metrics" / f"features_{dataset}_{setting}.json"
+    write_json(out, manifest)
+    typer.echo(f"wrote {out}")
 
 
 @app.command()

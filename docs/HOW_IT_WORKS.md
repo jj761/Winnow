@@ -71,6 +71,24 @@ Before building Winnow's own models, we need a trustworthy way to score any reco
 
 **No peeking at the exam.** Everything is tuned on the validation day. The test day stays locked in code: evaluating it refuses to run unless the commit is tagged as frozen (`offline-freeze-1`). After that, each configuration is tested exactly once.
 
+## M3 — Features that only know the past
+The ranker (M5) needs facts about each user and article at the moment of each impression: how often this article has been clicked in the last hour, how much this user likes sports, how many sports stories they scrolled past today without clicking. These are **features**.
+
+**One definition, two backends.** The same Python functions compute features offline, by replaying MIND's logs in time order through an in-memory store, and online, from Redis in the live app. A test feeds random event logs to both and requires identical numbers. If training and serving computed features differently, the model would be trained on one world and used in another (*training/serving skew*).
+
+**Never peeking at the future.** For every impression, features are computed *before* that impression's own clicks are recorded, and impressions that happen at the same second are all computed before any of them is recorded. A property test changes every event at or after some time and checks that nothing before it moves.
+
+**The features** (15, defined in `winnow_core.features.spec`):
+- **user:** clicks so far, clicks in the last 30 minutes, how much of their recent clicking went to the candidate's category and subcategory (fading with a 7-day half-life), and how many stories of that category they skipped in the last 24 hours;
+- **article:** age, click-through rate over the last 1, 6 and 24 hours (pulled towards the category's rate when there is little data), how popular it is compared with everything else shown recently (a percentile, so MIND's millions of users and the live app's few dozen are on the same scale), and title length;
+- **user and article together:** how similar the article's text is to what the user read recently, and whether it is in the user's favourite category.
+
+Counts are kept in 5-minute buckets, so a "last hour" window is the last 12 buckets.
+
+**Categories come from a classifier.** Live articles arrive without a category, so even for MIND articles the category is *predicted* from the text by a classifier. Each MIND article's prediction comes from a model that was not trained on that article (*cross-fitting*), so the predictions are as noisy as they will be live.
+
+**Two settings again.** Setting S freezes everything at the start of the evaluated day; setting O keeps updating through the day, like a live site (see M2).
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

@@ -5,6 +5,7 @@ description = "Winnow shared core: schemas, point-in-time features, re-ranking, 
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "numpy>=2.1",
+  "redis>=5",
 ]
 
 [build-system]
