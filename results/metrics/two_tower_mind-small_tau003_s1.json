@@ -1,0 +1,96 @@
+{
+  "dataset": "mind-small",
+  "tag": "tau003_s1",
+  "train_config": {
+    "tau": 0.03,
+    "batch": 1024,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "epochs": 5,
+    "patience": 1,
+    "hard_negatives": 4,
+    "log_q": true,
+    "seed": 1,
+    "threads": 0,
+    "max_hist": 50,
+    "pooling": "transformer",
+    "id_only": false
+  },
+  "tower_config": {
+    "text_dim": 384,
+    "n_cat": 15,
+    "n_sub": 61,
+    "cat_dim": 16,
+    "sub_dim": 32,
+    "hidden": 256,
+    "dim": 128,
+    "dropout": 0.1,
+    "max_hist": 50,
+    "layers": 2,
+    "heads": 4,
+    "ffn": 256,
+    "pooling": "transformer",
+    "id_only": false,
+    "n_items": 45936
+  },
+  "n_train_clicks": 189519,
+  "n_parameters": 450624,
+  "best_epoch": 1,
+  "epochs": [
+    {
+      "epoch": 1,
+      "loss": 8.628350163018832,
+      "val_pool_recall@100": 0.09719202319084898,
+      "train_seconds": 81.8,
+      "eval_seconds": 9.1,
+      "clicks_per_second": 2327.1
+    },
+    {
+      "epoch": 2,
+      "loss": 7.997193885105912,
+      "val_pool_recall@100": 0.06451029058965242,
+      "train_seconds": 77.5,
+      "eval_seconds": 8.3,
+      "clicks_per_second": 2458.9
+    }
+  ],
+  "val": {
+    "ranking": {
+      "auc": 0.5447327032256287,
+      "mrr": 0.22788613111881836,
+      "ndcg@5": 0.23251078169488648,
+      "ndcg@10": 0.29153196710414714,
+      "n_impressions": 30270.0,
+      "n_auc_undefined": 0.0,
+      "seen/auc": 0.5345595456917126,
+      "seen/mrr": 0.2159638662080781,
+      "seen/ndcg@5": 0.2166349918676342,
+      "seen/ndcg@10": 0.28690989110544296,
+      "seen/n_impressions": 20263.0,
+      "seen/n_auc_undefined": 0.0,
+      "new/auc": 0.561235847691228,
+      "new/mrr": 0.39526026199040976,
+      "new/ndcg@5": 0.43544113076104746,
+      "new/ndcg@10": 0.4970072804067261,
+      "new/n_impressions": 13314.0,
+      "new/n_auc_undefined": 0.0
+    },
+    "retrieval": {
+      "pool/recall@10": 0.0006188745732848806,
+      "pool/recall@50": 0.058683531425268824,
+      "pool/recall@100": 0.09719202319084898,
+      "pool/recall@200": 0.16302294000739515,
+      "pool/recall@500": 0.2313024475875232,
+      "corpus/recall@10": 4.955401387512388e-05,
+      "corpus/recall@50": 9.084902543772712e-05,
+      "corpus/recall@100": 0.0015463605329809494,
+      "corpus/recall@200": 0.011175741081588454,
+      "corpus/recall@500": 0.05753254113156299,
+      "pool/size": 6144.0,
+      "corpus/size": 62755.0,
+      "n_impressions": 30270.0
+    },
+    "seconds": 30.9
+  },
+  "seconds": 215.7
+}

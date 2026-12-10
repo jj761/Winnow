@@ -192,6 +192,79 @@ mind-small (65,238 articles, encoder minilm):
 | category | 15 | 0.1 | 0.7557 | 0.5965 | 0.7549 | 0.5897 |
 | subcategory | 61 | 0.01 | 0.6009 | 0.5188 | 0.5965 | 0.5061 |
 
+## Two-tower retrieval
+
+Recall@K of the clicked article: `pool` ranks the day's candidate pool, `corpus` every article. AUC and nDCG@10 score the impression's own candidates with the same vectors. One seed unless the tag says otherwise.
+
+mind-large, val:
+
+| Run | Change from default | best epoch | pool R@100 | pool R@500 | corpus R@100 | AUC | nDCG@10 |
+|---|---|---|---|---|---|---|---|
+| content-cosine (baseline) |  |  | 0.0779 | 0.2191 | 0.0209 | 0.6351 | 0.3752 |
+| linear | log_q=True, item_tower=linear | 2 | 0.0575 | 0.2278 | 0.0286 | 0.5832 | 0.3250 |
+| main | log_q=True | 5 | 0.0582 | 0.2086 | 0.0318 | 0.5708 | 0.3158 |
+| no_logq | default | 2 | 0.0824 | 0.2310 | 0.0212 | 0.6536 | 0.3813 |
+
+mind-small, val:
+
+| Run | Change from default | best epoch | pool R@100 | pool R@500 | corpus R@100 | AUC | nDCG@10 |
+|---|---|---|---|---|---|---|---|
+| content-cosine (baseline) |  |  | 0.1039 | 0.2776 | 0.0242 | 0.6389 | 0.3756 |
+| hist10 | log_q=True, max_hist=10 | 3 | 0.0987 | 0.2672 | 0.0308 | 0.5724 | 0.3081 |
+| hist25 | log_q=True, max_hist=25 | 3 | 0.1061 | 0.3157 | 0.0273 | 0.5799 | 0.3124 |
+| id_only | log_q=True, id_only=True | 5 | 0.0405 | 0.1409 | 0.0207 | 0.4997 | 0.2684 |
+| linear | log_q=True, item_tower=linear | 2 | 0.1029 | 0.3108 | 0.0267 | 0.5982 | 0.3307 |
+| main | log_q=True | 2 | 0.0965 | 0.2951 | 0.0250 | 0.5854 | 0.3178 |
+| main_s1 | log_q=True, seed=1 | 3 | 0.0986 | 0.3446 | 0.0176 | 0.5837 | 0.3178 |
+| main_s2 | log_q=True, seed=2 | 1 | 0.0992 | 0.2698 | 0.0435 | 0.5491 | 0.3000 |
+| mean_pool | log_q=True, pooling=mean | 2 | 0.1004 | 0.3008 | 0.0195 | 0.5913 | 0.3268 |
+| no_hard | hard_negatives=0, log_q=True | 3 | 0.1032 | 0.3275 | 0.0294 | 0.5809 | 0.3153 |
+| no_logq | default | 2 | 0.0965 | 0.2509 | 0.0223 | 0.6353 | 0.3680 |
+| tau003 | tau=0.03, log_q=True | 4 | 0.1046 | 0.2999 | 0.0248 | 0.5755 | 0.3101 |
+| tau003_s1 | tau=0.03, log_q=True, seed=1 | 1 | 0.0972 | 0.2313 | 0.0015 | 0.5447 | 0.2915 |
+| tau003_s2 | tau=0.03, log_q=True, seed=2 | 3 | 0.1134 | 0.3164 | 0.0350 | 0.5791 | 0.3168 |
+| tau01 | tau=0.1, log_q=True | 2 | 0.1010 | 0.3000 | 0.0230 | 0.5904 | 0.3271 |
+| tau01_s1 | tau=0.1, log_q=True, seed=1 | 1 | 0.1036 | 0.3239 | 0.0015 | 0.5659 | 0.3091 |
+| tau01_s2 | tau=0.1, log_q=True, seed=2 | 1 | 0.0930 | 0.2687 | 0.0016 | 0.5609 | 0.3103 |
+| tdrop | log_q=True, text_dropout=0.2 | 2 | 0.0959 | 0.2963 | 0.0204 | 0.5849 | 0.3172 |
+
+### New vs seen articles
+
+Day-pool Recall@100 split by whether the clicked article appeared in training. The last two columns rank each group only among the pool's articles of the same group.
+
+mind-large, val (7.3% of clicks are on new articles; day pool 3,716 new + 5,391 seen articles):
+
+| Model | all clicks | new clicks | seen clicks | new, among new only | seen, among seen only |
+|---|---|---|---|---|---|
+| content-cosine | 0.0782 | 0.0556 | 0.0800 | 0.1069 | 0.1083 |
+| two-tower/main | 0.0619 | 0.0115 | 0.0658 | 0.1305 | 0.0683 |
+| two-tower/linear | 0.0602 | 0.0132 | 0.0639 | 0.1263 | 0.0683 |
+| two-tower/no_logq | 0.0831 | 0.0550 | 0.0853 | 0.1234 | 0.1121 |
+
+mind-small, val (36.2% of clicks are on new articles; day pool 3,259 new + 2,885 seen articles):
+
+| Model | all clicks | new clicks | seen clicks | new, among new only | seen, among seen only |
+|---|---|---|---|---|---|
+| content-cosine | 0.1055 | 0.0996 | 0.1088 | 0.1658 | 0.1655 |
+| two-tower/main | 0.0933 | 0.1338 | 0.0703 | 0.2506 | 0.1021 |
+| two-tower/linear | 0.1025 | 0.1351 | 0.0839 | 0.2414 | 0.1251 |
+| two-tower/no_logq | 0.0975 | 0.1018 | 0.0951 | 0.1601 | 0.1463 |
+| two-tower/no_hard | 0.0969 | 0.1471 | 0.0684 | 0.2641 | 0.0990 |
+| two-tower/mean_pool | 0.0968 | 0.1377 | 0.0736 | 0.2337 | 0.1178 |
+| two-tower/tau003 | 0.0979 | 0.1368 | 0.0758 | 0.2253 | 0.1095 |
+
+## ANN index (HNSW)
+
+mind-large, two-tower `no_logq` vectors, 2,000 val users as queries, k = 500, efSearch 600 (smallest with recall >= 0.95 on all articles). Latency is one query at a time on one thread. ε-recall counts a returned article as found when its score is within ε of the exact 500th score; the score span is the mean gap between a user's exact 1st and 500th scores.
+
+| Pool | vectors | HNSW recall@500 | ε-recall (ε=0.01) | exact score span | HNSW p50 / p99 ms | exact p50 / p99 ms | HNSW build s | MB HNSW / exact |
+|---|---|---|---|---|---|---|---|---|
+| day | 9,107 | 0.9933 | 1.0000 | 0.077 | 1.75 / 2.69 | 0.58 / 0.82 | 0.3 | 6.8 / 4.4 |
+| all | 104,151 | 0.9620 | 0.9981 | 0.047 | 2.48 / 3.28 | 6.33 / 8.81 | 10.6 | 77.9 / 50.9 |
+| synthetic_1m | 1,000,000 | 0.6514 | 0.9486 | 0.050 | 4.16 / 7.49 | 62.74 / 118.35 | 217.7 | 747.8 / 488.3 |
+
+![ANN recall vs latency](../results/figures/ann_mind-large.png)
+
 ## Published reference numbers (context only)
 
 From Wu et al., "MIND: A Large-scale Dataset for News Recommendation", ACL 2020, https://aclanthology.org/2020.acl-main.331.pdf, Table 3: Results on the test set of the MIND dataset. Overlap users mean the users included in training set. Values in percent; each experiment repeated 10 times.

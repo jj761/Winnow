@@ -1,0 +1,104 @@
+{
+  "dataset": "mind-large",
+  "tag": "no_logq",
+  "train_config": {
+    "tau": 0.05,
+    "batch": 1024,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "epochs": 5,
+    "patience": 1,
+    "hard_negatives": 4,
+    "log_q": false,
+    "seed": 0,
+    "threads": 0,
+    "max_hist": 50,
+    "pooling": "transformer",
+    "id_only": false
+  },
+  "tower_config": {
+    "text_dim": 384,
+    "n_cat": 15,
+    "n_sub": 61,
+    "cat_dim": 16,
+    "sub_dim": 32,
+    "hidden": 256,
+    "dim": 128,
+    "dropout": 0.1,
+    "max_hist": 50,
+    "layers": 2,
+    "heads": 4,
+    "ffn": 256,
+    "pooling": "transformer",
+    "id_only": false,
+    "n_items": 94318
+  },
+  "n_train_clicks": 2712612,
+  "n_parameters": 450624,
+  "best_epoch": 2,
+  "epochs": [
+    {
+      "epoch": 1,
+      "loss": 6.603821214459977,
+      "val_pool_recall@100": 0.07706420903679766,
+      "train_seconds": 988.0,
+      "eval_seconds": 90.2,
+      "clicks_per_second": 2746.5
+    },
+    {
+      "epoch": 2,
+      "loss": 6.4865869839686265,
+      "val_pool_recall@100": 0.0823546615097319,
+      "train_seconds": 986.6,
+      "eval_seconds": 95.9,
+      "clicks_per_second": 2750.5
+    },
+    {
+      "epoch": 3,
+      "loss": 6.436315614862262,
+      "val_pool_recall@100": 0.08082283438780717,
+      "train_seconds": 1331.8,
+      "eval_seconds": 346.9,
+      "clicks_per_second": 2037.5
+    }
+  ],
+  "val": {
+    "ranking": {
+      "auc": 0.6535951940915471,
+      "mrr": 0.2978870705999998,
+      "ndcg@5": 0.3204994852774357,
+      "ndcg@10": 0.38125928476853715,
+      "n_impressions": 431517.0,
+      "n_auc_undefined": 0.0,
+      "seen/auc": 0.6547733409095116,
+      "seen/mrr": 0.3009469662248053,
+      "seen/ndcg@5": 0.3233073219497791,
+      "seen/ndcg@10": 0.38472323393686675,
+      "seen/n_impressions": 404948.0,
+      "seen/n_auc_undefined": 0.0,
+      "new/auc": 0.6331590812136396,
+      "new/mrr": 0.5310068088076716,
+      "new/ndcg@5": 0.5890103443186824,
+      "new/ndcg@10": 0.629167660138345,
+      "new/n_impressions": 34922.0,
+      "new/n_auc_undefined": 0.0
+    },
+    "retrieval": {
+      "pool/recall@10": 0.01516207342968321,
+      "pool/recall@50": 0.051030216638518186,
+      "pool/recall@100": 0.0823546615097319,
+      "pool/recall@200": 0.13045672314736337,
+      "pool/recall@500": 0.23102362864237316,
+      "corpus/recall@10": 0.004878996705765443,
+      "corpus/recall@50": 0.013143556047688158,
+      "corpus/recall@100": 0.021178098714736124,
+      "corpus/recall@200": 0.035172802301269984,
+      "corpus/recall@500": 0.06343704720186838,
+      "pool/size": 9107.0,
+      "corpus/size": 101888.0,
+      "n_impressions": 431517.0
+    },
+    "seconds": 1784.2
+  },
+  "seconds": 5636.4
+}

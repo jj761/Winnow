@@ -1,0 +1,96 @@
+{
+  "dataset": "mind-small",
+  "tag": "main_s2",
+  "train_config": {
+    "tau": 0.05,
+    "batch": 1024,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "epochs": 5,
+    "patience": 1,
+    "hard_negatives": 4,
+    "log_q": true,
+    "seed": 2,
+    "threads": 0,
+    "max_hist": 50,
+    "pooling": "transformer",
+    "id_only": false
+  },
+  "tower_config": {
+    "text_dim": 384,
+    "n_cat": 15,
+    "n_sub": 61,
+    "cat_dim": 16,
+    "sub_dim": 32,
+    "hidden": 256,
+    "dim": 128,
+    "dropout": 0.1,
+    "max_hist": 50,
+    "layers": 2,
+    "heads": 4,
+    "ffn": 256,
+    "pooling": "transformer",
+    "id_only": false,
+    "n_items": 45936
+  },
+  "n_train_clicks": 189519,
+  "n_parameters": 450624,
+  "best_epoch": 1,
+  "epochs": [
+    {
+      "epoch": 1,
+      "loss": 8.329342970284083,
+      "val_pool_recall@100": 0.09924308608821901,
+      "train_seconds": 81.1,
+      "eval_seconds": 8.7,
+      "clicks_per_second": 2349.3
+    },
+    {
+      "epoch": 2,
+      "loss": 7.641505179866668,
+      "val_pool_recall@100": 0.08128117367511732,
+      "train_seconds": 92.8,
+      "eval_seconds": 10.0,
+      "clicks_per_second": 2052.7
+    }
+  ],
+  "val": {
+    "ranking": {
+      "auc": 0.5491117151750694,
+      "mrr": 0.23648966702290086,
+      "ndcg@5": 0.24273748594400507,
+      "ndcg@10": 0.3000215381018139,
+      "n_impressions": 30270.0,
+      "n_auc_undefined": 0.0,
+      "seen/auc": 0.544617882738725,
+      "seen/mrr": 0.23016831009971547,
+      "seen/ndcg@5": 0.2329755575874802,
+      "seen/ndcg@10": 0.2986790750876196,
+      "seen/n_impressions": 20263.0,
+      "seen/n_auc_undefined": 0.0,
+      "new/auc": 0.5477714921252599,
+      "new/mrr": 0.3838179095906524,
+      "new/ndcg@5": 0.42664952943317075,
+      "new/ndcg@10": 0.4876865903912626,
+      "new/n_impressions": 13314.0,
+      "new/n_auc_undefined": 0.0
+    },
+    "retrieval": {
+      "pool/recall@10": 0.04286396712949046,
+      "pool/recall@50": 0.0655240057956372,
+      "pool/recall@100": 0.09924308608821901,
+      "pool/recall@200": 0.150201056670484,
+      "pool/recall@500": 0.26980364944022456,
+      "corpus/recall@10": 4.955401387512388e-05,
+      "corpus/recall@50": 0.027847221495797356,
+      "corpus/recall@100": 0.04349243787689084,
+      "corpus/recall@200": 0.05124761400421761,
+      "corpus/recall@500": 0.06508095620491665,
+      "pool/size": 6144.0,
+      "corpus/size": 62755.0,
+      "n_impressions": 30270.0
+    },
+    "seconds": 30.8
+  },
+  "seconds": 229.2
+}

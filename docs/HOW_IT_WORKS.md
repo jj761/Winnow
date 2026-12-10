@@ -89,6 +89,19 @@ Counts are kept in 5-minute buckets, so a "last hour" window is the last 12 buck
 
 **Two settings again.** Setting S freezes everything at the start of the evaluated day; setting O keeps updating through the day, like a live site (see M2).
 
+## M4 — Finding a few hundred candidates fast (two-tower retrieval)
+Ranking every article for every request is too slow once the pool is large, so recommenders work in two stages: **retrieval** picks a few hundred plausible articles quickly, then the **ranker** (M5) orders them carefully. M4 builds the retrieval stage.
+
+**Two towers.** One small network turns an article into a 128-number vector (the *item tower*: its text embedding plus its predicted category and subcategory). Another turns a user's reading history into a vector in the same space (the *user tower*: the item vectors of their last 50 clicks, mixed by a small Transformer that knows which clicks are most recent). A user and an article match when their vectors point the same way. Because the article side does not depend on the user, every article's vector is computed once and stored.
+
+**How it learns.** Each training click is a (user, article) pair. The model is asked to pick the clicked article out of the other articles in the same batch of 1,024 clicks, plus 4 articles the same user saw in that impression and skipped ("hard negatives"). Popular articles show up as "other articles" much more often, so the model learns to discount popularity. A standard fix (*logQ correction*) undoes that, but here it backfired: the popularity it kept was the popularity of the training weeks, so on a new day the model pushed yesterday's big stories above today's articles. Winnow trains without it, and the comparison is in RESULTS.md.
+
+**Why text and not article IDs.** News articles are new every day: on the validation day almost every article is one the model never saw in training. A model that learns one vector per article ID has nothing to say about them (the ID-only ablation collapses); a model that reads the text does.
+
+**How well it works.** On MIND-large's validation day, the clicked article is in the two-tower's top 100 of the day's ~9,100 articles 8.2% of the time, against 7.8% for the content-cosine baseline (text similarity to the reading history). Over all ~104,000 articles the two are level (2.1% each). Ranked only among articles it has never seen, the two-tower is clearly better than content-cosine (12.3% vs 10.7%), which matters because live articles are all new.
+
+**Searching fast (ANN).** Finding the 500 article vectors closest to a user vector exactly means comparing against every article. An HNSW index (a graph that lets the search hop towards close vectors) finds almost the same 500 while looking at a small fraction of them. The benchmark measures how many of the exact top 500 it finds, and how long a query takes, at the size of a day's pool, all MIND articles, and a synthetic million.
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

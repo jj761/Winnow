@@ -267,6 +267,186 @@ def _classifier_section(root: Path) -> list[str]:
     return lines
 
 
+TWO_TOWER_DEFAULTS = {
+    "tau": 0.05,
+    "hard_negatives": 4,
+    "log_q": False,
+    "max_hist": 50,
+    "pooling": "transformer",
+    "id_only": False,
+    "item_tower": "mlp",
+    "text_dropout": 0.0,
+}
+
+
+def _tt_change(cfg: dict[str, Any]) -> str:
+    diff = [f"{k}={cfg[k]}" for k, v in TWO_TOWER_DEFAULTS.items() if k in cfg and cfg[k] != v]
+    if cfg.get("seed", 0) != 0:
+        diff.append(f"seed={cfg['seed']}")
+    return ", ".join(diff) or "default"
+
+
+def _cosine_val(root: Path, ds: str) -> dict[str, float] | None:
+    p = root / "results" / "metrics" / f"baselines_{ds}_val.json"
+    if not p.exists():
+        return None
+    r = json.loads(p.read_text(encoding="utf-8"))
+    cc = r.get("models", {}).get("content-cosine", {}).get("seeds", {}).get("0")
+    if not cc or "retrieval" not in cc:
+        return None
+    return {**cc["retrieval"], **cc["ranking"]}
+
+
+def _two_tower_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for ds in DATASETS:
+        runs = sorted((root / "results" / "metrics").glob(f"two_tower_{ds}_*.json"))
+        if not runs:
+            continue
+        rows = []
+        cc = _cosine_val(root, ds)
+        if cc:
+            rows.append(
+                [
+                    "content-cosine (baseline)",
+                    "",
+                    "",
+                    _f(cc["pool/recall@100"]),
+                    _f(cc["pool/recall@500"]),
+                    _f(cc["corpus/recall@100"]),
+                    _f(cc["auc"]),
+                    _f(cc["ndcg@10"]),
+                ]
+            )
+        for f in runs:
+            r = json.loads(f.read_text(encoding="utf-8"))
+            v = r["val"]
+            rows.append(
+                [
+                    r["tag"],
+                    _tt_change(r["train_config"]),
+                    str(r["best_epoch"]),
+                    _f(v["retrieval"]["pool/recall@100"]),
+                    _f(v["retrieval"]["pool/recall@500"]),
+                    _f(v["retrieval"]["corpus/recall@100"]),
+                    _f(v["ranking"]["auc"]),
+                    _f(v["ranking"]["ndcg@10"]),
+                ]
+            )
+        lines += [
+            f"{ds}, val:",
+            "",
+            *_table(
+                [
+                    "Run",
+                    "Change from default",
+                    "best epoch",
+                    "pool R@100",
+                    "pool R@500",
+                    "corpus R@100",
+                    "AUC",
+                    "nDCG@10",
+                ],
+                rows,
+            ),
+            "",
+        ]
+    return lines
+
+
+def _novelty_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for ds in DATASETS:
+        p = root / "results" / "metrics" / f"novelty_{ds}.json"
+        if not p.exists():
+            continue
+        r = json.loads(p.read_text(encoding="utf-8"))
+        any_m = next(iter(r["models"].values()))
+        rows = [
+            [
+                name,
+                _f(m["clicks/recall@100"]),
+                _f(m["new/recall@100"]),
+                _f(m["seen/recall@100"]),
+                _f(m["new_within/recall@100"]),
+                _f(m["seen_within/recall@100"]),
+            ]
+            for name, m in r["models"].items()
+        ]
+        lines += [
+            f"{ds}, val ({any_m['new_click_share']:.1%} of clicks are on new articles; "
+            f"day pool {any_m['new_within/mean_pool_size']:,.0f} new + "
+            f"{any_m['seen_within/mean_pool_size']:,.0f} seen articles):",
+            "",
+            *_table(
+                [
+                    "Model",
+                    "all clicks",
+                    "new clicks",
+                    "seen clicks",
+                    "new, among new only",
+                    "seen, among seen only",
+                ],
+                rows,
+            ),
+            "",
+        ]
+    return lines
+
+
+def _ann_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for ds in DATASETS:
+        p = root / "results" / "metrics" / f"ann_{ds}.json"
+        if not p.exists():
+            continue
+        r = json.loads(p.read_text(encoding="utf-8"))
+        ef = r["chosen_ef_search"]
+        rows = []
+        for name, pool in r["pools"].items():
+            k = pool["k"]
+            pick = next((x for x in pool["hnsw"]["sweep"] if x["ef_search"] == ef), None)
+            rows.append(
+                [
+                    name,
+                    f"{pool['size']:,}",
+                    _f(pick[f"recall@{k}"]) if pick else "n/a",
+                    _f(pick[f"eps_recall@{k}"]) if pick and f"eps_recall@{k}" in pick else "n/a",
+                    _f(pool["exact"].get("score_span", float("nan")), 3),
+                    f"{pick['p50_ms']:.2f} / {pick['p99_ms']:.2f}" if pick else "n/a",
+                    f"{pool['exact']['p50_ms']:.2f} / {pool['exact']['p99_ms']:.2f}",
+                    f"{pool['hnsw']['build_seconds']:.1f}",
+                    f"{pool['hnsw']['megabytes']:.1f} / {pool['exact']['megabytes']:.1f}",
+                ]
+            )
+        lines += [
+            f"{ds}, two-tower `{r['tag']}` vectors, {r['queries']:,} val users as queries, "
+            f"k = 500, efSearch {ef} (smallest with recall >= {r['target_recall']} on all "
+            f"articles). Latency is one query at a time on one thread. ε-recall counts a returned "
+            "article as found when its score is within ε of the exact 500th score; the score span "
+            "is the mean gap between a user's exact 1st and 500th scores.",
+            "",
+            *_table(
+                [
+                    "Pool",
+                    "vectors",
+                    "HNSW recall@500",
+                    f"ε-recall (ε={r.get('eps', 0.01)})",
+                    "exact score span",
+                    "HNSW p50 / p99 ms",
+                    "exact p50 / p99 ms",
+                    "HNSW build s",
+                    "MB HNSW / exact",
+                ],
+                rows,
+            ),
+            "",
+            f"![ANN recall vs latency](../results/figures/ann_{ds}.png)",
+            "",
+        ]
+    return lines
+
+
 def _reference_section(root: Path) -> list[str]:
     p = root / "results" / "reference" / "mind_paper_table3.yaml"
     if not p.exists():
@@ -330,6 +510,30 @@ def render(root: Path | None = None) -> str:
             "",
             *clf,
         ]
+    tt = _two_tower_section(root)
+    if tt:
+        lines += [
+            "## Two-tower retrieval",
+            "",
+            "Recall@K of the clicked article: `pool` ranks the day's candidate pool, `corpus` "
+            "every article. AUC and nDCG@10 score the impression's own candidates with the "
+            "same vectors. One seed unless the tag says otherwise.",
+            "",
+            *tt,
+        ]
+    nov = _novelty_section(root)
+    if nov:
+        lines += [
+            "### New vs seen articles",
+            "",
+            "Day-pool Recall@100 split by whether the clicked article appeared in training. The "
+            "last two columns rank each group only among the pool's articles of the same group.",
+            "",
+            *nov,
+        ]
+    ann = _ann_section(root)
+    if ann:
+        lines += ["## ANN index (HNSW)", "", *ann]
     lines += _reference_section(root)
     return "\n".join(lines).rstrip() + "\n"
 

@@ -89,7 +89,10 @@ def evaluate_retrieval(
     meta: NewsMeta,
     ks: tuple[int, ...] = KS,
     seed: int = 0,
+    sets: tuple[str, ...] = ("pool", "corpus"),
 ) -> dict[str, float]:
+    """Recall@K per item set (``sets`` picks a subset, e.g. the cheap day pool for early
+    stopping)."""
     pools = load_pools(split.processed, split.split)
     tiebreak = tiebreak_order(len(meta.category), seed)
     clicked = split.label == 1
@@ -97,7 +100,7 @@ def evaluate_retrieval(
     out: dict[str, float] = {}
     hits: dict[str, list[NDArray[np.float64]]] = {}
     per_imp_n: list[NDArray[np.float64]] = []
-    sizes: dict[str, list[tuple[int, int]]] = {"pool": [], "corpus": []}
+    sizes: dict[str, list[tuple[int, int]]] = {name: [] for name in sets}
     for day in np.unique(split.date):
         on_day = clicked & (split.date[imp_all] == day)
         users = split.user_of_cand[on_day]
@@ -106,8 +109,8 @@ def evaluate_retrieval(
         n_imp = split.n_imp
         n_clicks = np.bincount(imp, minlength=n_imp).astype(np.float64)
         per_imp_n.append(n_clicks)
-        sets = {"pool": pools[day], "corpus": corpus_for_day(meta, day)}
-        for name, item_set in sets.items():
+        for name in sets:
+            item_set = pools[day] if name == "pool" else corpus_for_day(meta, day)
             ranks = click_ranks(scorer, users, items, item_set, tiebreak)
             n_day_imps = int((n_clicks > 0).sum())
             sizes[name].append((len(item_set), n_day_imps))

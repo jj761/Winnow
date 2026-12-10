@@ -7,8 +7,9 @@ commands are registered, so `winnow --help` always shows what actually works.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
+import numpy as np
 import typer
 
 app = typer.Typer(
@@ -28,6 +29,10 @@ train_app = typer.Typer(help="Model training.", no_args_is_help=True)
 app.add_typer(train_app, name="train")
 features_app = typer.Typer(help="Point-in-time feature tables.", no_args_is_help=True)
 app.add_typer(features_app, name="features")
+ann_app = typer.Typer(
+    help="Approximate nearest-neighbour index (FAISS HNSW).", no_args_is_help=True
+)
+app.add_typer(ann_app, name="ann")
 
 
 @app.command()
@@ -184,6 +189,50 @@ def eval_baselines(
         raise typer.Exit(2) from e
 
 
+@eval_app.command("novelty")
+def eval_novelty(
+    dataset: DatasetOpt = "mind-large",
+    tags: Annotated[str, typer.Option(help="Comma-separated two-tower runs.")] = "main",
+) -> None:
+    """Val day-pool Recall@100 split by new vs seen articles, for two-tower runs and
+    content-cosine: overall, and with each group ranked only among its own articles."""
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.embed import load_embeddings
+    from winnow_ml.models.baselines.base import EvalContext
+    from winnow_ml.models.baselines.content_cosine import CosineItemScorer, UserVectors
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.train.two_tower import (
+        TowerScorer,
+        load_model,
+        pool_recall_by_novelty,
+        recall_within_novelty,
+        split_user_vectors,
+    )
+    from winnow_ml.util import write_json
+
+    ds = get_dataset(dataset)
+    emb = load_embeddings(ds.processed_dir)
+    ctx = EvalContext(ds.processed_dir, "val", emb=emb)
+    scorers: dict[str, Any] = {
+        "content-cosine": CosineItemScorer(UserVectors(ctx.histories, emb, ctx.split.user_idx), emb)
+    }
+    for tag in tags.split(","):
+        model, iv = load_model(models_dir() / "two_tower" / dataset / tag)
+        users, uv = split_user_vectors(ds.processed_dir, model, iv, "val")
+        scorers[f"two-tower/{tag}"] = TowerScorer(users, uv, iv)
+    out: dict[str, Any] = {"dataset": dataset, "split": "val", "models": {}}
+    for name, sc in scorers.items():
+        r = pool_recall_by_novelty(ctx, sc)
+        r.update(recall_within_novelty(ctx, sc))
+        out["models"][name] = r
+        typer.echo(
+            f"{name:22s} " + "  ".join(f"{k} {v:.4f}" for k, v in r.items() if "recall" in k)
+        )
+    path = repo_root() / "results" / "metrics" / f"novelty_{dataset}.json"
+    write_json(path, out)
+    typer.echo(f"wrote {path}")
+
+
 @train_app.command("category-clf")
 def train_category_clf(
     dataset: DatasetOpt = "mini",
@@ -208,6 +257,97 @@ def train_category_clf(
     out = repo_root() / "results" / "metrics" / f"category_clf_{dataset}.json"
     write_json(out, metrics)
     typer.echo(f"wrote {out}")
+
+
+@train_app.command("two-tower")
+def train_two_tower(
+    dataset: DatasetOpt = "mini",
+    tag: Annotated[str, typer.Option(help="Run name (output folder and metrics file).")] = "main",
+    set_: Annotated[
+        list[str] | None,
+        typer.Option("--set", help="Override a setting of config/two_tower.yaml: key=value."),
+    ] = None,
+) -> None:
+    """Two-tower retrieval model: train with early stopping on val, save weights, item vectors
+    and metrics."""
+    import time
+
+    import yaml
+
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.embed import load_embeddings
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.train import two_tower as tt
+    from winnow_ml.util import write_json
+
+    ds = get_dataset(dataset)
+    raw = yaml.safe_load((repo_root() / "config" / "two_tower.yaml").read_text(encoding="utf-8"))
+    cfg = tt.with_overrides(tt.TrainConfig(**raw["defaults"]), tt.parse_overrides(set_ or []))
+    typer.echo(f"[two-tower] {dataset}/{tag}: {cfg}")
+    t0 = time.perf_counter()
+    res = tt.train_two_tower(ds.processed_dir, load_embeddings(ds.processed_dir), cfg)
+    tt.save_result(res, models_dir() / "two_tower" / dataset / tag)
+    out = repo_root() / "results" / "metrics" / f"two_tower_{dataset}_{tag}.json"
+    write_json(out, tt.result_json(res, dataset, tag, time.perf_counter() - t0))
+    typer.echo(f"wrote {out}")
+
+
+@ann_app.command("bench")
+def ann_bench(
+    dataset: DatasetOpt = "mind-large",
+    tag: Annotated[str, typer.Option(help="Two-tower run whose vectors to index.")] = "main",
+) -> None:
+    """Recall vs exact search, latency, build time and memory at three pool sizes."""
+    from winnow_ml.ann.bench import N_QUERIES, plot_bench, run_bench
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.eval.data import load_pools
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.train.two_tower import load_model, split_user_vectors
+    from winnow_ml.util import write_json
+
+    ds = get_dataset(dataset)
+    model, item_vecs = load_model(models_dir() / "two_tower" / dataset / tag)
+    _, queries = split_user_vectors(ds.processed_dir, model, item_vecs, "val", N_QUERIES)
+    day, pool = next(iter(load_pools(ds.processed_dir, "val").items()))
+    typer.echo(f"[ann] {dataset}/{tag}: {len(queries):,} val users as queries, day pool {day}")
+    result = run_bench(item_vecs, queries, pool.astype(np.int64))
+    result.update({"dataset": dataset, "tag": tag, "day": str(day)})
+    out = repo_root() / "results" / "metrics" / f"ann_{dataset}.json"
+    write_json(out, result)
+    plot_bench(
+        result,
+        repo_root() / "results" / "figures" / f"ann_{dataset}.png",
+        f"HNSW (M=32, efConstruction=200) on {dataset} two-tower vectors",
+    )
+    typer.echo(f"wrote {out}; chosen efSearch {result['chosen_ef_search']}")
+
+
+@ann_app.command("build")
+def ann_build(
+    dataset: DatasetOpt = "mind-large",
+    tag: Annotated[str, typer.Option(help="Two-tower run whose vectors to index.")] = "main",
+) -> None:
+    """HNSW index over every article vector, with the efSearch chosen by `winnow ann bench`."""
+    import json
+
+    import faiss  # pyright: ignore[reportMissingTypeStubs]
+
+    from winnow_ml.ann.hnsw import build_hnsw, set_ef_search
+    from winnow_ml.paths import models_dir, repo_root
+
+    bench = repo_root() / "results" / "metrics" / f"ann_{dataset}.json"
+    if not bench.exists():
+        raise typer.BadParameter(f"run `winnow ann bench -d {dataset}` first ({bench} missing)")
+    ef = int(json.loads(bench.read_text(encoding="utf-8"))["chosen_ef_search"])
+    run = models_dir() / "two_tower" / dataset / tag
+    vecs = np.load(run / "item_vectors.npy")
+    built = build_hnsw(vecs[1:])
+    set_ef_search(built.index, ef)
+    faiss.write_index(built.index, str(run / "hnsw.faiss"))
+    typer.echo(
+        f"wrote {run / 'hnsw.faiss'}: {len(vecs) - 1:,} vectors, efSearch {ef}, "
+        f"{built.build_seconds:.1f}s, row i = news_idx i + 1"
+    )
 
 
 @features_app.command("build")

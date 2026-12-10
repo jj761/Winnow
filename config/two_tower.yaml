@@ -1,0 +1,18 @@
+# Two-tower training defaults (PLAN 8.3). `winnow train two-tower --set key=value` overrides
+# any of them for one run (ablations, the tau sweep).
+defaults:
+  tau: 0.05
+  batch: 1024
+  lr: 0.001
+  weight_decay: 0.00001
+  epochs: 5
+  patience: 1
+  hard_negatives: 4
+  log_q: false # logQ correction: off by default, see DECISIONS (M4)
+  seed: 0
+  threads: 0
+  max_hist: 50
+  pooling: transformer
+  id_only: false
+  item_tower: mlp # mlp | linear
+  text_dropout: 0.0

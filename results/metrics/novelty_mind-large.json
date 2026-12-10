@@ -1,0 +1,54 @@
+{
+  "dataset": "mind-large",
+  "split": "val",
+  "models": {
+    "content-cosine": {
+      "clicks/recall@100": 0.07819159399383648,
+      "new/recall@100": 0.05560000820664328,
+      "seen/recall@100": 0.07996104791395832,
+      "new_click_share": 0.0726345813389286,
+      "new_within/recall@100": 0.10687101208428222,
+      "new_within/n_clicks": 48741.0,
+      "new_within/mean_pool_size": 3716.0,
+      "seen_within/recall@100": 0.10832504423086503,
+      "seen_within/n_clicks": 622303.0,
+      "seen_within/mean_pool_size": 5391.0
+    },
+    "two-tower/main": {
+      "clicks/recall@100": 0.06185287402912477,
+      "new/recall@100": 0.011468783980632322,
+      "seen/recall@100": 0.065799136433538,
+      "new_click_share": 0.0726345813389286,
+      "new_within/recall@100": 0.1305061447241542,
+      "new_within/n_clicks": 48741.0,
+      "new_within/mean_pool_size": 3716.0,
+      "seen_within/recall@100": 0.06827702903569483,
+      "seen_within/n_clicks": 622303.0,
+      "seen_within/mean_pool_size": 5391.0
+    },
+    "two-tower/linear": {
+      "clicks/recall@100": 0.060174891661351565,
+      "new/recall@100": 0.013151145852567653,
+      "seen/recall@100": 0.06385795986842423,
+      "new_click_share": 0.0726345813389286,
+      "new_within/recall@100": 0.12627972343612154,
+      "new_within/n_clicks": 48741.0,
+      "new_within/mean_pool_size": 3716.0,
+      "seen_within/recall@100": 0.06825613889054045,
+      "seen_within/n_clicks": 622303.0,
+      "seen_within/mean_pool_size": 5391.0
+    },
+    "two-tower/no_logq": {
+      "clicks/recall@100": 0.08309589237069402,
+      "new/recall@100": 0.05498450996081328,
+      "seen/recall@100": 0.08529767653377857,
+      "new_click_share": 0.0726345813389286,
+      "new_within/recall@100": 0.12340739828891488,
+      "new_within/n_clicks": 48741.0,
+      "new_within/mean_pool_size": 3716.0,
+      "seen_within/recall@100": 0.11206438021349728,
+      "seen_within/n_clicks": 622303.0,
+      "seen_within/mean_pool_size": 5391.0
+    }
+  }
+}

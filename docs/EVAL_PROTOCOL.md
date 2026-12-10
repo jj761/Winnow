@@ -33,6 +33,12 @@ Two implementations exist: a readable per-impression version and a vectorized on
 
 Ties are broken by a fixed seeded random order of articles. Pool and corpus sizes are reported.
 
+**Retrieval by novelty** (from M4). Day-pool Recall@100 is also split by whether the clicked article appeared in training (*seen*) or not (*new*), in two ways: ranked against the whole pool, and ranked only among the pool's articles of the same group. The second separates how well a model orders each group from any offset it puts between the groups. On MIND-large val only 7.3% of clicks are on new articles, so the overall number mostly measures seen articles; the live app serves only new ones.
+
+**Two-tower training** uses only val. Early stopping reads val day-pool Recall@100 after each epoch; the full evaluation runs once, on the best epoch. Settings S histories (the History field) are used for training and val.
+
+**ANN.** Recall@500 of HNSW against exact inner-product search over the same vectors (not against clicks), with 2,000 val users as queries. efSearch is the smallest value with recall ≥ 0.95 on all articles. Latency is per query on one thread, 500 queries.
+
 **Diversity.** For the top 10 of each impression:
 - ILD@10 = `1 − mean pairwise cosine` of text embeddings;
 - the number of distinct categories.
@@ -93,6 +99,21 @@ uv run winnow features build -d mind-large --setting S
 uv run winnow features build -d mind-large --setting O --skip-train
 ```
 ```powershell
+uv run winnow train two-tower -d mind-large --tag main
+```
+```powershell
+uv run winnow train two-tower -d mind-small --tag tau003 --set tau=0.03
+```
+```powershell
+uv run winnow eval novelty -d mind-large --tags main,no_logq
+```
+```powershell
+uv run winnow ann bench -d mind-large --tag main
+```
+```powershell
+uv run winnow ann build -d mind-large --tag main
+```
+```powershell
 uv run winnow report
 ```
 The classifier must run before the feature builds (category features use its predictions). S writes the train table; O with `--skip-train` can run at the same time.
@@ -105,4 +126,8 @@ The classifier must run before the feature builds (category features use its pre
 | `results/metrics/category_clf_<dataset>.json` | classifier C search, holdout and cross-fitted accuracy / macro-F1 |
 | `results/metrics/features_<dataset>_<setting>.json` | row counts, timing, peak RAM, normalization statistics, per-feature summaries |
 | `data/processed/<dataset>/news_pred_cat.parquet`, `features/` | cross-fitted predictions and feature tables (row-level, never committed) |
+| `results/metrics/two_tower_<dataset>_<tag>.json` | config, per-epoch loss and val recall, final val ranking and retrieval metrics |
+| `models/two_tower/<dataset>/<tag>/` | `model.pt`, `item_vectors.npy` (row = `news_idx` + 1, row 0 unused), `hnsw.faiss` after `ann build` (never committed) |
+| `results/metrics/novelty_<dataset>.json` | Recall@100 by new vs seen articles for two-tower runs and content-cosine |
+| `results/metrics/ann_<dataset>.json`, `results/figures/ann_<dataset>.png` | HNSW sweep, latency, build time and memory per pool size; chosen efSearch |
 | `docs/RESULTS.md` | generated summary |
