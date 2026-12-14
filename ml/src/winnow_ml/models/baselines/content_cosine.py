@@ -33,7 +33,9 @@ CAND_CHUNK = 1_000_000
 class UserVectors:
     """L2-normalized mean history embedding per user (zero vector if no history)."""
 
-    def __init__(self, hist: Histories, emb: NDArray[np.floating], users: NDArray[np.int32]) -> None:
+    def __init__(
+        self, hist: Histories, emb: NDArray[np.floating], users: NDArray[np.int32]
+    ) -> None:
         users = np.unique(users)
         self.row = np.full(len(hist.row), -1, dtype=np.int64)
         self.row[users] = np.arange(len(users))
@@ -76,7 +78,9 @@ class CosineItemScorer:
         return self.uvec.of(users) @ self._item_mat
 
 
-def score_candidates(split: SplitData, hist: Histories, emb: NDArray[np.floating]) -> NDArray[np.float64]:
+def score_candidates(
+    split: SplitData, hist: Histories, emb: NDArray[np.floating]
+) -> NDArray[np.float64]:
     uvec = UserVectors(hist, emb, split.user_idx)
     return _score(split, uvec, emb)
 

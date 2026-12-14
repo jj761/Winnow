@@ -49,7 +49,9 @@ class Report:
 
 def _expected(spec: DatasetSpec) -> dict[str, int] | None:
     if spec.name == "mini":
-        summary = json.loads((fixtures_dir() / "mini_mind" / "manifest.json").read_text())["summary"]
+        summary = json.loads((fixtures_dir() / "mini_mind" / "manifest.json").read_text())[
+            "summary"
+        ]
         return {"train": summary["train_impressions"], "test": summary["dev_impressions"]}
     return EXPECTED_IMPRESSIONS.get(spec.name)
 
@@ -77,7 +79,9 @@ def validate(spec: DatasetSpec, processed: Path | None = None) -> Report:
         rep.add("row counts", not bad, f"impressions per file {per_src}; expected {expected}")
 
     # 2. ids resolve
-    unknown_cands = imps.select(pl.col("cand_idx").list.eval(pl.element().is_null()).list.sum().sum()).item()
+    unknown_cands = imps.select(
+        pl.col("cand_idx").list.eval(pl.element().is_null()).list.sum().sum()
+    ).item()
     unknown_hist = int(hist["n_unknown"].sum())
     rep.add(
         "ids exist in news",
@@ -88,10 +92,17 @@ def validate(spec: DatasetSpec, processed: Path | None = None) -> Report:
     # 3. labels and candidate lists
     n_cands = imps["cand_idx"].list.len()
     bad_labels = imps.select(
-        pl.col("label").list.eval(pl.element().is_null() | ~pl.element().is_in([0, 1])).list.sum().sum()
+        pl.col("label")
+        .list.eval(pl.element().is_null() | ~pl.element().is_in([0, 1]))
+        .list.sum()
+        .sum()
     ).item()
     rep.add("labels in {0,1}", bad_labels == 0, f"bad labels={bad_labels}")
-    rep.add("≥1 candidate per impression", int((n_cands == 0).sum()) == 0, f"min candidates={n_cands.min()}")
+    rep.add(
+        "≥1 candidate per impression",
+        int((n_cands == 0).sum()) == 0,
+        f"min candidates={n_cands.min()}",
+    )
     rep.add(
         "label/candidate lengths match",
         bool((imps["label"].list.len() == n_cands).all()),
@@ -99,18 +110,28 @@ def validate(spec: DatasetSpec, processed: Path | None = None) -> Report:
     )
 
     # 4. no duplicate impression ids within a raw file
-    dups = imps.group_by("src").agg((pl.len() - pl.col("orig_imp_id").n_unique()).alias("d"))["d"].sum()
+    dups = (
+        imps.group_by("src")
+        .agg((pl.len() - pl.col("orig_imp_id").n_unique()).alias("d"))["d"]
+        .sum()
+    )
     rep.add("no duplicate impression_id", dups == 0, f"duplicates={dups}")
 
     # 5. time ordering train < val < test
     span = {
         r["split"]: (r["lo"], r["hi"])
-        for r in imps.group_by("split").agg(pl.col("time").min().alias("lo"), pl.col("time").max().alias("hi")).to_dicts()
+        for r in imps.group_by("split")
+        .agg(pl.col("time").min().alias("lo"), pl.col("time").max().alias("hi"))
+        .to_dicts()
     }
     ordered = {"train", "val", "test"} <= span.keys() and (
         span["train"][1] < span["val"][0] and span["val"][1] < span["test"][0]
     )
-    rep.add("time order train < val < test", bool(ordered), str({k: (str(a), str(b)) for k, (a, b) in span.items()}))
+    rep.add(
+        "time order train < val < test",
+        bool(ordered),
+        str({k: (str(a), str(b)) for k, (a, b) in span.items()}),
+    )
 
     # 6. history semantics: constant per user within a file?
     variant_share = float((hist["n_variants"] > 1).mean())  # type: ignore[arg-type]
@@ -129,9 +150,15 @@ def validate(spec: DatasetSpec, processed: Path | None = None) -> Report:
     # ---- statistics (reported, not pass/fail)
     clicked = imps["label"].list.sum() > 0
     train_seen = (
-        events.filter(pl.col("split") == "train").select("news_idx").unique().collect()["news_idx"].to_list()
+        events.filter(pl.col("split") == "train")
+        .select("news_idx")
+        .unique()
+        .collect()["news_idx"]
+        .to_list()
     )
-    hist_train = hist.filter(pl.col("src") == "train")["hist_idx"].explode().drop_nulls().unique().to_list()
+    hist_train = (
+        hist.filter(pl.col("src") == "train")["hist_idx"].explode().drop_nulls().unique().to_list()
+    )
     seen = pl.Series("seen", list(set(train_seen) | set(hist_train)), dtype=pl.Int32)
 
     def cold_share(split: str) -> float:

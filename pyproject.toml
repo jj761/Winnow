@@ -51,11 +51,16 @@ explicit = true
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["data", "models", "node_modules", "apps", "packages/ts"]
+# Leading "/" anchors to the repo root; a bare "models" would also skip ml/src/winnow_ml/models.
+extend-exclude = ["/data", "/models", "node_modules", "apps", "packages/ts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["E501"]  # line length is handled by the formatter
+
+[tool.ruff.lint.per-file-ignores]
+# Topic vocabularies read better as split strings than as long list literals.
+"ml/src/winnow_ml/data/synth.py" = ["SIM905"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["winnow_core", "winnow_ml", "winnow_recsvc", "winnow_ingest", "winnow_featurizer"]

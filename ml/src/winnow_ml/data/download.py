@@ -72,7 +72,9 @@ def _load_checksums(path: Path) -> dict[str, dict[str, object]]:
 
 def _save_checksums(path: Path, data: dict[str, dict[str, object]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    path.write_text(
+        json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 class AccessDenied(RuntimeError):

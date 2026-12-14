@@ -24,5 +24,9 @@ def run_bakeoff(processed: Path) -> dict[str, dict[str, float]]:
             embed_dataset(processed, enc)
         emb = np.load(path, mmap_mode="r")
         results[enc.key] = content_cosine.evaluate(processed, "val", emb, slices=True)
-        print(f"[bakeoff] {enc.key}: " + ", ".join(f"{k}={v:.4f}" for k, v in results[enc.key].items()), flush=True)
+        print(
+            f"[bakeoff] {enc.key}: "
+            + ", ".join(f"{k}={v:.4f}" for k, v in results[enc.key].items()),
+            flush=True,
+        )
     return results

@@ -118,7 +118,9 @@ def windowed_counts(ctx: EvalContext) -> tuple[NDArray[np.float64], NDArray[np.f
     return clicks, shows
 
 
-def smoothed_ctr(clicks: NDArray[np.float64], shows: NDArray[np.float64], prior: float, kappa: float) -> NDArray[np.float64]:
+def smoothed_ctr(
+    clicks: NDArray[np.float64], shows: NDArray[np.float64], prior: float, kappa: float
+) -> NDArray[np.float64]:
     return (clicks + kappa * prior) / (shows + kappa)
 
 

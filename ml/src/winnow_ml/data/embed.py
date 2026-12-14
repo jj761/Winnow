@@ -39,7 +39,9 @@ class EncoderSpec:
 
 
 def encoder_config() -> dict[str, object]:
-    return yaml.safe_load((repo_root() / "config" / "text_encoder.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load(
+        (repo_root() / "config" / "text_encoder.yaml").read_text(encoding="utf-8")
+    )
 
 
 def get_encoder(key: str | None = None) -> EncoderSpec:

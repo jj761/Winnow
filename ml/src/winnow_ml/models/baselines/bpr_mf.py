@@ -100,9 +100,15 @@ def training_data(ctx: EvalContext) -> TrainingData:
         .sort("user_idx", "item")
     )
     return TrainingData(
-        users=np.concatenate([clicks["user_idx"].to_numpy(), hist["user_idx"].to_numpy()]).astype(np.int64),
-        items=np.concatenate([clicks["cand_idx"].to_numpy(), hist["item"].to_numpy()]).astype(np.int64),
-        imp_row=np.concatenate([clicks["imp_row"].to_numpy(), np.full(hist.height, -1)]).astype(np.int64),
+        users=np.concatenate([clicks["user_idx"].to_numpy(), hist["user_idx"].to_numpy()]).astype(
+            np.int64
+        ),
+        items=np.concatenate([clicks["cand_idx"].to_numpy(), hist["item"].to_numpy()]).astype(
+            np.int64
+        ),
+        imp_row=np.concatenate([clicks["imp_row"].to_numpy(), np.full(hist.height, -1)]).astype(
+            np.int64
+        ),
         skip_off=skip_off,
         skips=skipped["cand_idx"].to_numpy().astype(np.int64),
     )
@@ -140,7 +146,9 @@ class BPRModel:
         self.user_f, self.item_f, self.item_b = user_f, item_f, item_b
         self.known_user, self.known_item, self.popularity = known_user, known_item, popularity
 
-    def score_pairs(self, users: NDArray[np.int32], items: NDArray[np.int32]) -> NDArray[np.float64]:
+    def score_pairs(
+        self, users: NDArray[np.int32], items: NDArray[np.int32]
+    ) -> NDArray[np.float64]:
         out = np.empty(len(users), dtype=np.float64)
         for s in range(0, len(users), SCORE_CHUNK):
             u, i = users[s : s + SCORE_CHUNK], items[s : s + SCORE_CHUNK]
@@ -160,12 +168,16 @@ class BPRItemScorer:
     def score(self, users: NDArray[np.int32], items: NDArray[np.int32]) -> NDArray[np.float32]:
         m = self.m
         x = m.user_f[users] @ m.item_f[items].T + m.item_b[items][None, :]
-        x = np.where(m.known_item[items][None, :], x, UNKNOWN_ITEM_OFFSET + m.popularity[items][None, :])
+        x = np.where(
+            m.known_item[items][None, :], x, UNKNOWN_ITEM_OFFSET + m.popularity[items][None, :]
+        )
         pop = np.broadcast_to(m.popularity[items][None, :], x.shape)
         return np.where(m.known_user[users][:, None], x, pop).astype(np.float32)
 
 
-def fit(ctx: EvalContext, cfg: BPRConfig, seed: int, log: bool = True) -> tuple[BPRModel, dict[str, Any]]:
+def fit(
+    ctx: EvalContext, cfg: BPRConfig, seed: int, log: bool = True
+) -> tuple[BPRModel, dict[str, Any]]:
     import torch
     from torch import nn
 
@@ -190,7 +202,9 @@ def fit(ctx: EvalContext, cfg: BPRConfig, seed: int, log: bool = True) -> tuple[
     nn.init.normal_(users.weight, std=0.1)
     nn.init.normal_(items.weight, std=0.1)
     nn.init.zeros_(bias.weight)
-    opt = torch.optim.SparseAdam([*users.parameters(), *items.parameters(), *bias.parameters()], lr=cfg.lr)
+    opt = torch.optim.SparseAdam(
+        [*users.parameters(), *items.parameters(), *bias.parameters()], lr=cfg.lr
+    )
 
     def snapshot() -> BPRModel:
         return BPRModel(
@@ -232,7 +246,9 @@ def fit(ctx: EvalContext, cfg: BPRConfig, seed: int, log: bool = True) -> tuple[
         model = snapshot()
         if early_stop:
             scores = model.score_pairs(ctx.split.user_of_cand, ctx.split.cand)
-            ndcg = float(np.nanmean(flat_metrics(ctx.split.label, scores, ctx.split.offsets)["ndcg@10"]))
+            ndcg = float(
+                np.nanmean(flat_metrics(ctx.split.label, scores, ctx.split.offsets)["ndcg@10"])
+            )
             row["val_ndcg@10"] = ndcg
             if ndcg > best[0]:
                 best = (ndcg, epoch, model)
@@ -240,7 +256,10 @@ def fit(ctx: EvalContext, cfg: BPRConfig, seed: int, log: bool = True) -> tuple[
             best = (float("nan"), epoch, model)
         history.append(row)
         if log:
-            print(f"    [bpr-mf seed {seed}] " + ", ".join(f"{k}={v:.4f}" for k, v in row.items()), flush=True)
+            print(
+                f"    [bpr-mf seed {seed}] " + ", ".join(f"{k}={v:.4f}" for k, v in row.items()),
+                flush=True,
+            )
         if early_stop and epoch - best[1] >= cfg.patience:
             break
     assert best[2] is not None

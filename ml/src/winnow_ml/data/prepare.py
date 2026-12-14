@@ -200,7 +200,10 @@ def prepare(spec: DatasetSpec, out_dir: Path | None = None) -> PrepareResult:
                     "n_variants",
                     pl.col("hist_full").list.len().cast(pl.Int32).alias("hist_len"),
                     pl.col("hist_full").list.tail(HISTORY_CAP).alias("hist_idx"),
-                    pl.col("hist_full").list.eval(pl.element().is_null()).list.sum().alias("n_unknown"),
+                    pl.col("hist_full")
+                    .list.eval(pl.element().is_null())
+                    .list.sum()
+                    .alias("n_unknown"),
                 )
                 .sort(["user_idx", "src"])
             )
@@ -214,9 +217,7 @@ def prepare(spec: DatasetSpec, out_dir: Path | None = None) -> PrepareResult:
                 chunk = slim.slice(start, EVENTS_CHUNK_IMPRESSIONS)
                 (
                     chunk.with_columns(
-                        pl.int_ranges(0, pl.col("cand_idx").list.len(), dtype=pl.Int16).alias(
-                            "pos"
-                        )
+                        pl.int_ranges(0, pl.col("cand_idx").list.len(), dtype=pl.Int16).alias("pos")
                     )
                     .explode(["cand_idx", "label", "pos"])
                     .rename({"cand_idx": "news_idx"})

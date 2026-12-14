@@ -69,7 +69,9 @@ def run_eda(spec: DatasetSpec, processed: Path | None = None, out_root: Path | N
         "|" + "---|" * per_split.width,
     ]
     for row in per_split.iter_rows():
-        lines.append("| " + " | ".join(f"{v:,}" if isinstance(v, int) else str(v) for v in row) + " |")
+        lines.append(
+            "| " + " | ".join(f"{v:,}" if isinstance(v, int) else str(v) for v in row) + " |"
+        )
     lines += [
         "",
         "## Other",
@@ -87,7 +89,11 @@ def run_eda(spec: DatasetSpec, processed: Path | None = None, out_root: Path | N
     fig, ax = plt.subplots(figsize=(6, 3.5))
     hl = hist.filter(pl.col("src") == "train")["hist_len"].to_numpy()
     ax.hist(np.minimum(hl, 200), bins=50, color="#4C72B0")
-    ax.set(title="History length per user (train file, capped at 200)", xlabel="clicks in history", ylabel="users")
+    ax.set(
+        title="History length per user (train file, capped at 200)",
+        xlabel="clicks in history",
+        ylabel="users",
+    )
     _save(fig, fig_dir / f"{prefix}_history_length.png")
 
     fig, ax = plt.subplots(figsize=(6, 3.5))

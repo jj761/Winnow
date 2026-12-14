@@ -29,9 +29,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
-from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -163,7 +163,9 @@ def _mind_time(t: datetime) -> str:
     return f"{t.month}/{t.day}/{t.year} {hour12}:{t.minute:02d}:{t.second:02d} {ampm}"
 
 
-def _sentence(rng: np.random.Generator, vocab: Sequence[str], sub: str, n_topic: int, n_common: int) -> list[str]:
+def _sentence(
+    rng: np.random.Generator, vocab: Sequence[str], sub: str, n_topic: int, n_common: int
+) -> list[str]:
     words = list(rng.choice(vocab, size=n_topic, replace=False))
     words += list(rng.choice(COMMON_WORDS, size=n_common, replace=True))
     words.append(sub.replace("_", " "))
@@ -189,7 +191,9 @@ def _make_articles(rng: np.random.Generator, cfg: SynthConfig) -> list[_Article]
         subs, vocab = CATEGORIES[cat]
         sub = subs[int(rng.integers(len(subs)))]
         title_words = _sentence(rng, vocab, sub, int(rng.integers(3, 6)), int(rng.integers(1, 3)))
-        abstract_words = _sentence(rng, vocab, sub, int(rng.integers(5, 9)), int(rng.integers(4, 8)))
+        abstract_words = _sentence(
+            rng, vocab, sub, int(rng.integers(5, 9)), int(rng.integers(4, 8))
+        )
         articles.append(
             _Article(
                 news_id=f"N{int(ids[i])}",
@@ -256,7 +260,11 @@ def write_mini_mind(out_dir: Path, cfg: SynthConfig | None = None) -> dict[str, 
 
     def day_pool(day: int) -> np.ndarray:
         return np.array(
-            [i for i, a in enumerate(articles) if 0 <= day - a.birth_day < cfg.article_lifetime_days and a.birth_day >= 0]
+            [
+                i
+                for i, a in enumerate(articles)
+                if 0 <= day - a.birth_day < cfg.article_lifetime_days and a.birth_day >= 0
+            ]
         )
 
     def make_impression(u: int, day: int) -> tuple[datetime, list[tuple[int, int]]]:
@@ -305,14 +313,20 @@ def write_mini_mind(out_dir: Path, cfg: SynthConfig | None = None) -> dict[str, 
             hist_s = " ".join(articles[i].news_id for i in hist)
             imps_s = " ".join(f"{articles[c].news_id}-{lab}" for c, lab in pairs)
             lines.append(f"{imp_id}\t{uid}\t{_mind_time(t)}\t{hist_s}\t{imps_s}")
-        (split_dir / "behaviors.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        (split_dir / "behaviors.tsv").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+        )
 
         news_lines = []
         for i in sorted(referenced, key=lambda i: articles[i].news_id):
             a = articles[i]
             url = f"https://example.com/mini-mind/{a.news_id}"
-            news_lines.append(f"{a.news_id}\t{a.category}\t{a.subcategory}\t{a.title}\t{a.abstract}\t{url}\t[]\t[]")
-        (split_dir / "news.tsv").write_text("\n".join(news_lines) + "\n", encoding="utf-8", newline="\n")
+            news_lines.append(
+                f"{a.news_id}\t{a.category}\t{a.subcategory}\t{a.title}\t{a.abstract}\t{url}\t[]\t[]"
+            )
+        (split_dir / "news.tsv").write_text(
+            "\n".join(news_lines) + "\n", encoding="utf-8", newline="\n"
+        )
 
         n_cands = sum(len(r[3]) for r in rows)
         n_clicks = sum(lab for r in rows for _, lab in r[3])
@@ -326,8 +340,17 @@ def write_mini_mind(out_dir: Path, cfg: SynthConfig | None = None) -> dict[str, 
 
     train_seen = {c for r in train_rows for c, _ in r[3]} | {h for r in train_rows for h in r[2]}
     dev_cands = [c for r in dev_rows for c, _ in r[3]]
-    summary["dev_new_candidate_share"] = round(sum(c not in train_seen for c in dev_cands) / len(dev_cands), 4)
+    summary["dev_new_candidate_share"] = round(
+        sum(c not in train_seen for c in dev_cands) / len(dev_cands), 4
+    )
 
-    manifest = {"generator": "winnow_ml.data.synth", "config": asdict(cfg), "summary": summary, "sha256": files}
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    manifest = {
+        "generator": "winnow_ml.data.synth",
+        "config": asdict(cfg),
+        "summary": summary,
+        "sha256": files,
+    }
+    (out_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     return summary
