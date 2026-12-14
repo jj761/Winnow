@@ -118,6 +118,7 @@ Retrieval hands over a few hundred articles; the ranker decides their order. It 
 **What we found.** On MIND-large's validation day the ranker puts a clicked article in the top 10 far better than any baseline (nDCG@10 0.435 against 0.375 for the best one, content-cosine), including on articles published that day (0.654 against 0.625). After calibration its probabilities are within 0.1 percentage points of the real click rates on average (ECE 0.0007, measured on users the correction was not fitted on). Turning parts off one at a time shows what earns its place:
 - The as-of features (freshness, popularity, topic affinity) matter most. Without them the MIND-small ranker falls below content-cosine.
 - Target attention makes no difference on MIND-small but adds about 0.005 nDCG@10 on MIND-large: it needs more data to learn whom to listen to.
+- The cross network (DCN) makes no measurable difference at either size. It stays because it is cheap, but it is not where the gains come from.
 - Fresh features help a lot. With features updated as clicks happen (setting O, which is how the live app runs), the same model scores higher (MIND-large 0.462 against 0.435; MIND-small 0.445 against 0.412).
 
 ## The two "green" gates

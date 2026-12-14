@@ -1,0 +1,123 @@
+{
+  "dataset": "mind-large",
+  "tag": "no_dcn",
+  "setting": "S",
+  "two_tower": "no_logq",
+  "train_config": {
+    "setting": "S",
+    "negatives": 4,
+    "batch": 512,
+    "lr": 0.001,
+    "tower_lr_mult": 0.1,
+    "weight_decay": 1e-05,
+    "epochs": 2,
+    "patience": 2,
+    "bce_weight": 0.5,
+    "seed": 0,
+    "threads": 3,
+    "freeze_towers": false,
+    "attention": true,
+    "dcn": false,
+    "dense": true
+  },
+  "ranker_config": {
+    "n_dense": 20,
+    "n_cat": 15,
+    "n_sub": 61,
+    "cat_dim": 16,
+    "sub_dim": 32,
+    "att_dim": 64,
+    "att_hidden": 32,
+    "cross_layers": 3,
+    "mlp": [
+      512,
+      256,
+      128
+    ],
+    "dropout": 0.1,
+    "attention": true,
+    "dcn": false,
+    "dense": true
+  },
+  "dense_names": [
+    "user_hist_len",
+    "user_is_pseudo",
+    "user_sess_clicks_30m",
+    "user_aff_cat",
+    "user_aff_subcat",
+    "user_fatigue_cat_24h",
+    "art_age_hours",
+    "art_ctr_1h",
+    "art_ctr_6h",
+    "art_ctr_24h",
+    "art_pop_pct_24h",
+    "art_title_len",
+    "pair_hist_cos_max",
+    "pair_hist_cos_mean",
+    "pair_top_cat",
+    "user_aff_cat_missing",
+    "user_aff_subcat_missing",
+    "art_pop_pct_24h_missing",
+    "pair_hist_cos_max_missing",
+    "pair_hist_cos_mean_missing"
+  ],
+  "n_groups": 2712612,
+  "n_parameters": 841666,
+  "best_epoch": 2,
+  "epochs": [
+    {
+      "epoch": 1,
+      "loss": 1.4047279850134964,
+      "listwise": 1.1879752531976695,
+      "bce": 0.43350546355854,
+      "val_ndcg@10": 0.4293423814285968,
+      "train_seconds": 5786.0,
+      "eval_seconds": 1315.5
+    },
+    {
+      "epoch": 2,
+      "loss": 1.3790888830184216,
+      "listwise": 1.1652639423997746,
+      "bce": 0.4276498825477191,
+      "val_ndcg@10": 0.43177451172250186,
+      "train_seconds": 3342.4,
+      "eval_seconds": 1083.8
+    }
+  ],
+  "val": {
+    "ranking": {
+      "auc": 0.7062827966104464,
+      "mrr": 0.34003401974176245,
+      "ndcg@5": 0.3712436493419167,
+      "ndcg@10": 0.43177451172250186,
+      "n_impressions": 431517.0,
+      "n_auc_undefined": 0.0,
+      "seen/auc": 0.7079797415110125,
+      "seen/mrr": 0.34438630450369284,
+      "seen/ndcg@5": 0.3758422950535188,
+      "seen/ndcg@10": 0.43670054739563485,
+      "seen/n_impressions": 404948.0,
+      "seen/n_auc_undefined": 0.0,
+      "new/auc": 0.6741798044335238,
+      "new/mrr": 0.5627781261916882,
+      "new/ndcg@5": 0.6223034664660381,
+      "new/ndcg@10": 0.6590745739869609,
+      "new/n_impressions": 34922.0,
+      "new/n_auc_undefined": 0.0
+    },
+    "calibration": {
+      "calibrator": {
+        "kind": "platt",
+        "a": 0.9342740557865882,
+        "b": -1.9215736563389496
+      },
+      "click_rate": 0.038565512187109664,
+      "ece_uncalibrated": 0.14594011451843386,
+      "ece_temperature": 0.0429860347102282,
+      "ece_platt": 0.0007609038823977111,
+      "ece_calibrated": 0.0007609038823977111,
+      "ece_cross_fitted": 0.0007623024051939943
+    }
+  },
+  "seconds": 12876.2
+}
