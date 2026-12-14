@@ -292,6 +292,60 @@ def train_two_tower(
     typer.echo(f"wrote {out}")
 
 
+@train_app.command("ranker")
+def train_ranker(
+    dataset: DatasetOpt = "mini",
+    tag: Annotated[str, typer.Option(help="Run name (output folder and metrics file).")] = "main",
+    two_tower: Annotated[
+        str | None,
+        typer.Option(help="Two-tower run whose towers start the ranker (default: config)."),
+    ] = None,
+    set_: Annotated[
+        list[str] | None,
+        typer.Option("--set", help="Override a setting of config/ranker.yaml: key=value."),
+    ] = None,
+) -> None:
+    """Ranker: train on impression groups with early stopping on val nDCG@10, calibrate, save
+    weights and metrics."""
+    import time
+
+    import yaml
+
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.data.embed import load_embeddings
+    from winnow_ml.eval.calibration import plot_reliability
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.train import ranker as rk
+    from winnow_ml.train.two_tower import parse_overrides
+    from winnow_ml.util import write_json
+
+    ds = get_dataset(dataset)
+    raw = yaml.safe_load((repo_root() / "config" / "ranker.yaml").read_text(encoding="utf-8"))
+    cfg = rk.with_overrides(
+        rk.RankerTrainConfig(**raw["defaults"]),
+        parse_overrides(set_ or [], rk.RankerTrainConfig),
+    )
+    tt_tag = two_tower or str(raw["two_tower"])
+    tt_dir = models_dir() / "two_tower" / dataset / tt_tag
+    if not (tt_dir / "model.pt").exists():
+        raise typer.BadParameter(f"no two-tower model at {tt_dir}; train it first")
+    typer.echo(f"[ranker] {dataset}/{tag} from two-tower {tt_tag}: {cfg}")
+    t0 = time.perf_counter()
+    res = rk.train_ranker(ds.processed_dir, load_embeddings(ds.processed_dir), tt_dir, cfg)
+    rk.save_ranker(res, models_dir() / "ranker" / dataset / tag, tt_dir)
+    root = repo_root() / "results"
+    out = root / "metrics" / f"ranker_{dataset}_{tag}.json"
+    write_json(out, rk.result_json(res, dataset, tag, tt_tag, time.perf_counter() - t0))
+    labels = rk.load_split(ds.processed_dir, "val").label
+    plot_reliability(
+        res.calibrator(res.val_logits),
+        labels,
+        f"Ranker {dataset}/{tag}, val (calibrated, {res.calibrator.kind})",
+        root / "figures" / f"calibration_{dataset}_val_ranker-{tag}.png",
+    )
+    typer.echo(f"wrote {out}")
+
+
 @ann_app.command("bench")
 def ann_bench(
     dataset: DatasetOpt = "mind-large",

@@ -1,0 +1,19 @@
+# Ranker training defaults (PLAN 8.5). `winnow train ranker --set key=value` overrides any of
+# them for one run (settings S/O, ablations).
+two_tower: no_logq # run under models/two_tower/<dataset>/ whose towers initialize the ranker
+defaults:
+  setting: S
+  negatives: 4
+  batch: 512
+  lr: 0.001
+  tower_lr_mult: 0.1
+  weight_decay: 0.00001
+  epochs: 4
+  patience: 1
+  bce_weight: 0.5
+  seed: 0
+  threads: 0
+  freeze_towers: false
+  attention: true
+  dcn: true
+  dense: true

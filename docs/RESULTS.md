@@ -192,6 +192,39 @@ mind-small (65,238 articles, encoder minilm):
 | category | 15 | 0.1 | 0.7557 | 0.5965 | 0.7549 | 0.5897 |
 | subcategory | 61 | 0.01 | 0.6009 | 0.5188 | 0.5965 | 0.5061 |
 
+## Ranker
+
+Scores every candidate of each val impression. Baseline rows repeat the table above (mean ± std over seeds where a baseline has seeds). ECE: raw sigmoid of the logit, then calibrated and 2-fold cross-fitted over users (each half scored by the other half's fit); 15 bins.
+
+mind-large, val:
+
+| Model | Change from default | best epoch | AUC | MRR | nDCG@10 | seen nDCG@10 | new nDCG@10 | ECE raw → calibrated |
+|---|---|---|---|---|---|---|---|---|
+| random (baseline, S) |  |  | 0.5000 ± 0.0002 | 0.2043 ± 0.0002 | 0.2647 ± 0.0004 | 0.2663 ± 0.0005 | 0.5425 ± 0.0013 |  |
+| popularity-S (baseline, S) |  |  | 0.5332 | 0.2212 | 0.2849 | 0.2896 | 0.5428 |  |
+| popularity-O (baseline, O) |  |  | 0.6528 | 0.2833 | 0.3628 | 0.3662 | 0.6268 |  |
+| content-cosine (baseline, S) |  |  | 0.6351 | 0.2945 | 0.3752 | 0.3784 | 0.6248 |  |
+| BPR-MF (baseline, S) |  |  | 0.5132 ± 0.0024 | 0.2056 ± 0.0019 | 0.2707 ± 0.0012 | 0.2759 ± 0.0014 | 0.5428 ± 0.0000 |  |
+| **ranker `main`** (S) | default | 4 | 0.7073 | 0.3423 | **0.4347** | 0.4409 | 0.6540 | 0.1399 → 0.0007 (platt) |
+| **ranker `no_att`** (S) | attention=False | 2 | 0.7022 | 0.3357 | **0.4273** | 0.4330 | 0.6454 | 0.1401 → 0.0011 (platt) |
+| **ranker `O`** (O) | setting=O | 1 | 0.7403 | 0.3646 | **0.4617** | 0.4666 | 0.6867 | 0.1300 → 0.0006 (platt) |
+
+mind-small, val:
+
+| Model | Change from default | best epoch | AUC | MRR | nDCG@10 | seen nDCG@10 | new nDCG@10 | ECE raw → calibrated |
+|---|---|---|---|---|---|---|---|---|
+| random (baseline, S) |  |  | 0.4996 ± 0.0010 | 0.2028 ± 0.0003 | 0.2629 ± 0.0008 | 0.2713 ± 0.0022 | 0.4513 ± 0.0029 |  |
+| popularity-S (baseline, S) |  |  | 0.5163 | 0.2150 | 0.2778 | 0.2979 | 0.4512 |  |
+| popularity-O (baseline, O) |  |  | 0.6452 | 0.2797 | 0.3580 | 0.3810 | 0.5277 |  |
+| content-cosine (baseline, S) |  |  | 0.6389 | 0.2945 | 0.3756 | 0.3774 | 0.5733 |  |
+| BPR-MF (baseline, S) |  |  | 0.4958 ± 0.0027 | 0.2056 ± 0.0002 | 0.2693 ± 0.0006 | 0.2960 ± 0.0006 | 0.4512 ± 0.0000 |  |
+| **ranker `frozen`** (S) | freeze_towers=True | 4 | 0.6873 | 0.3217 | **0.4108** | 0.4283 | 0.5797 | 0.1582 → 0.0009 (platt) |
+| **ranker `main`** (S) | default | 1 | 0.6859 | 0.3231 | **0.4118** | 0.4240 | 0.5854 | 0.1573 → 0.0009 (platt) |
+| **ranker `no_att`** (S) | attention=False | 1 | 0.6866 | 0.3240 | **0.4129** | 0.4246 | 0.5860 | 0.1561 → 0.0006 (platt) |
+| **ranker `no_dcn`** (S) | dcn=False | 2 | 0.6889 | 0.3260 | **0.4149** | 0.4275 | 0.5890 | 0.1561 → 0.0009 (platt) |
+| **ranker `no_dense`** (S) | dense=False | 2 | 0.6463 | 0.2896 | **0.3710** | 0.3794 | 0.5614 | 0.1366 → 0.0006 (platt) |
+| **ranker `O`** (O) | setting=O | 4 | 0.7260 | 0.3510 | **0.4448** | 0.4599 | 0.6208 | 0.1319 → 0.0007 (platt) |
+
 ## Two-tower retrieval
 
 Recall@K of the clicked article: `pool` ranks the day's candidate pool, `corpus` every article. AUC and nDCG@10 score the impression's own candidates with the same vectors. One seed unless the tag says otherwise.

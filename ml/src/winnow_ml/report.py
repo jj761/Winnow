@@ -447,6 +447,83 @@ def _ann_section(root: Path) -> list[str]:
     return lines
 
 
+RANKER_DEFAULTS = {
+    "setting": "S",
+    "freeze_towers": False,
+    "attention": True,
+    "dcn": True,
+    "dense": True,
+}
+
+
+def _ranker_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for ds in DATASETS:
+        runs = sorted((root / "results" / "metrics").glob(f"ranker_{ds}_*.json"))
+        if not runs:
+            continue
+        rows: list[list[str]] = []
+        bp = root / "results" / "metrics" / f"baselines_{ds}_val.json"
+        if bp.exists():
+            base = json.loads(bp.read_text(encoding="utf-8"))["models"]
+            for name, m in base.items():
+                sm = m["summary"]
+                rows.append(
+                    [
+                        f"{MODEL_LABEL.get(name, name)} (baseline, {m['setting']})",
+                        "",
+                        "",
+                        _ms(sm["ranking/auc"]),
+                        _ms(sm["ranking/mrr"]),
+                        _ms(sm["ranking/ndcg@10"]),
+                        _ms(sm["ranking/seen/ndcg@10"]),
+                        _ms(sm["ranking/new/ndcg@10"]),
+                        "",
+                    ]
+                )
+        for f in runs:
+            r = json.loads(f.read_text(encoding="utf-8"))
+            rk, cal = r["val"]["ranking"], r["val"]["calibration"]
+            cfg = r["train_config"]
+            diff = [f"{k}={cfg[k]}" for k, v in RANKER_DEFAULTS.items() if cfg.get(k, v) != v]
+            if cfg.get("seed", 0) != 0:
+                diff.append(f"seed={cfg['seed']}")
+            rows.append(
+                [
+                    f"**ranker `{r['tag']}`** ({r['setting']})",
+                    ", ".join(diff) or "default",
+                    str(r["best_epoch"]),
+                    _f(rk["auc"]),
+                    _f(rk["mrr"]),
+                    f"**{_f(rk['ndcg@10'])}**",
+                    _f(rk.get("seen/ndcg@10", float("nan"))),
+                    _f(rk.get("new/ndcg@10", float("nan"))),
+                    f"{_f(cal['ece_uncalibrated'])} → {_f(cal['ece_cross_fitted'])} "
+                    f"({cal['calibrator']['kind']})",
+                ]
+            )
+        lines += [
+            f"{ds}, val:",
+            "",
+            *_table(
+                [
+                    "Model",
+                    "Change from default",
+                    "best epoch",
+                    "AUC",
+                    "MRR",
+                    "nDCG@10",
+                    "seen nDCG@10",
+                    "new nDCG@10",
+                    "ECE raw → calibrated",
+                ],
+                rows,
+            ),
+            "",
+        ]
+    return lines
+
+
 def _reference_section(root: Path) -> list[str]:
     p = root / "results" / "reference" / "mind_paper_table3.yaml"
     if not p.exists():
@@ -509,6 +586,18 @@ def render(root: Path | None = None) -> str:
             "of articles never used for fitting.",
             "",
             *clf,
+        ]
+    rk = _ranker_section(root)
+    if rk:
+        lines += [
+            "## Ranker",
+            "",
+            "Scores every candidate of each val impression. Baseline rows repeat the table above "
+            "(mean ± std over seeds where a baseline has seeds). ECE: raw sigmoid of the logit, then "
+            "calibrated and 2-fold cross-fitted over users (each half scored by the other half's "
+            "fit); 15 bins.",
+            "",
+            *rk,
         ]
     tt = _two_tower_section(root)
     if tt:

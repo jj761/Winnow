@@ -37,6 +37,8 @@ Ties are broken by a fixed seeded random order of articles. Pool and corpus size
 
 **Two-tower training** uses only val. Early stopping reads val day-pool Recall@100 after each epoch; the full evaluation runs once, on the best epoch. Settings S histories (the History field) are used for training and val.
 
+**Ranker** (from M5). Trained on the train split's impressions; early stopping reads val nDCG@10 over every val candidate. Ranking metrics use all candidates of each val impression, with seen/new slices. Calibration is fitted on val logits; ECE (15 bins) is reported uncalibrated, calibrated in-sample, and 2-fold cross-fitted over users. The DoD compares the setting-S ranker's val nDCG@10 with every baseline.
+
 **ANN.** Recall@500 of HNSW against exact inner-product search over the same vectors (not against clicks), with 2,000 val users as queries. efSearch is the smallest value with recall ≥ 0.95 on all articles. Latency is per query on one thread, 500 queries.
 
 **Diversity.** For the top 10 of each impression:
@@ -114,6 +116,12 @@ uv run winnow ann bench -d mind-large --tag main
 uv run winnow ann build -d mind-large --tag main
 ```
 ```powershell
+uv run winnow train ranker -d mind-large --tag main
+```
+```powershell
+uv run winnow train ranker -d mind-large --tag O --set setting=O
+```
+```powershell
 uv run winnow report
 ```
 The classifier must run before the feature builds (category features use its predictions). S writes the train table; O with `--skip-train` can run at the same time.
@@ -130,4 +138,8 @@ The classifier must run before the feature builds (category features use its pre
 | `models/two_tower/<dataset>/<tag>/` | `model.pt`, `item_vectors.npy` (row = `news_idx` + 1, row 0 unused), `hnsw.faiss` after `ann build` (never committed) |
 | `results/metrics/novelty_<dataset>.json` | Recall@100 by new vs seen articles for two-tower runs and content-cosine |
 | `results/metrics/ann_<dataset>.json`, `results/figures/ann_<dataset>.png` | HNSW sweep, latency, build time and memory per pool size; chosen efSearch |
+| `results/metrics/ranker_<dataset>_<tag>.json` | config, per-epoch loss and val nDCG@10, final val ranking metrics, calibration and ECE |
+| `results/figures/calibration_<dataset>_val_ranker-<tag>.png` | reliability diagram of the calibrated ranker |
+| `models/ranker/<dataset>/<tag>/model.pt` | weights, configs, calibrator, dense column names (never committed) |
+| `data/processed/<dataset>/ranker_cache/` | float16 dense-feature matrices aligned to candidates (row-level, never committed) |
 | `docs/RESULTS.md` | generated summary |

@@ -102,6 +102,24 @@ Ranking every article for every request is too slow once the pool is large, so r
 
 **Searching fast (ANN).** Finding the 500 article vectors closest to a user vector exactly means comparing against every article. An HNSW index (a graph that lets the search hop towards close vectors) finds almost the same 500 while looking at a small fraction of them. The benchmark measures how many of the exact top 500 it finds, and how long a query takes, at the size of a day's pool, all MIND articles, and a synthetic million.
 
+## M5 — Ordering the candidates carefully (the ranker)
+Retrieval hands over a few hundred articles; the ranker decides their order. It can afford to look much harder at each one.
+
+**What it looks at.** For each candidate article: the user's vector and reading history (from the two-tower towers, now fine-tuned), the article's vector and predicted topic, and the as-of features from M3 (how fresh the article is, how often it gets clicked, how much the user reads that topic, how close it is to what they read before).
+
+**Attention to the right part of your history.** A user who reads both football and finance should have their football reading count when the candidate is about football. *Target attention* (from DIN) scores every history item against the candidate and mixes them with those weights. The weights are also what the "Why this?" panel shows: "because you read these".
+
+**Combining features (DCN-v2).** Some signals only matter together, like a fresh article *and* a topic you read a lot. A cross network multiplies features with each other explicitly, next to an ordinary neural network that learns the rest.
+
+**How it learns.** Each training example is one impression: the article the user clicked and up to 4 they skipped from the same screen. The model learns to put the click on top (a softmax over the group), plus a second, per-article yes/no loss that keeps its scores usable as probabilities.
+
+**From a score to a probability.** Training shows the model 1 click in 5 articles, but real users click about 1 in 25, so raw scores overstate the chance of a click. A small correction (Platt scaling: one scale and one shift) is fitted on validation data, so "12%" on screen means about 12 of 100 such articles get clicked. How far off the probabilities are is measured as the *expected calibration error* (ECE).
+
+**What we found.** On MIND-large's validation day the ranker puts a clicked article in the top 10 far better than any baseline (nDCG@10 0.435 against 0.375 for the best one, content-cosine), including on articles published that day (0.654 against 0.625). After calibration its probabilities are within 0.1 percentage points of the real click rates on average (ECE 0.0007, measured on users the correction was not fitted on). Turning parts off one at a time shows what earns its place:
+- The as-of features (freshness, popularity, topic affinity) matter most. Without them the MIND-small ranker falls below content-cosine.
+- Target attention makes no difference on MIND-small but adds about 0.005 nDCG@10 on MIND-large: it needs more data to learn whom to listen to.
+- Fresh features help a lot. With features updated as clicks happen (setting O, which is how the live app runs), the same model scores higher (MIND-large 0.462 against 0.435; MIND-small 0.445 against 0.412).
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

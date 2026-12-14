@@ -54,3 +54,20 @@ def retrieval_loss(
         logits = torch.cat([logits, h], dim=1)
     target = torch.arange(len(users), device=users.device)
     return F.cross_entropy(logits, target)
+
+
+def ranker_loss(
+    logits: torch.Tensor, valid: torch.Tensor, bce_weight: float = 0.5
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Listwise softmax over each group (the click is column 0) plus ``bce_weight`` times
+    pointwise BCE over the group's real candidates (click = 1, the rest = 0). ``valid`` (b, g)
+    marks real candidates; padded columns count in neither term. Returns (total, listwise, bce)."""
+    listwise = F.cross_entropy(
+        logits.masked_fill(~valid, float("-inf")),
+        torch.zeros(len(logits), dtype=torch.long, device=logits.device),
+    )
+    target = torch.zeros_like(logits)
+    target[:, 0] = 1.0
+    bce = F.binary_cross_entropy_with_logits(logits, target, reduction="none")
+    bce = (bce * valid).sum() / valid.sum()
+    return listwise + bce_weight * bce, listwise, bce

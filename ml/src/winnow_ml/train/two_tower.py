@@ -63,14 +63,14 @@ class TrainConfig:
     text_dropout: float = 0.0
 
 
-def parse_overrides(pairs: list[str]) -> dict[str, Any]:
-    """``key=value`` strings -> typed TrainConfig fields."""
-    types = {f.name: f.type for f in fields(TrainConfig)}
+def parse_overrides(pairs: list[str], cls: type = TrainConfig) -> dict[str, Any]:
+    """``key=value`` strings -> typed fields of the dataclass ``cls`` (default TrainConfig)."""
+    types = {f.name: f.type for f in fields(cls)}
     out: dict[str, Any] = {}
     for pair in pairs:
         key, _, raw = pair.partition("=")
         if key not in types:
-            raise ValueError(f"unknown two-tower setting {key!r}; expected one of {sorted(types)}")
+            raise ValueError(f"unknown setting {key!r}; expected one of {sorted(types)}")
         t = types[key]
         if t in ("bool", bool):
             out[key] = raw.lower() in ("1", "true", "yes")
