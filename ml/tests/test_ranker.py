@@ -285,3 +285,90 @@ def test_unknown_override_is_rejected() -> None:
         "setting": "O",
         "freeze_towers": True,
     }
+
+
+# ---------------------------------------------------------------- replay hooks (M6)
+def _raw_table(processed: Path, split: str) -> tuple[SplitData, np.ndarray]:
+    """Raw setting-S features of ``split`` in the split's flat candidate order."""
+    sd = rk.load_split(processed, split)
+    df = read_features(processed, "S", split)
+    rows = rk.candidate_rows(sd, df["imp_id"].to_numpy(), df["pos"].to_numpy())
+    raw = np.full((len(sd.cand), len(STATE_FEATURE_NAMES)), np.nan)
+    raw[rows] = np.column_stack([df[n].to_numpy().astype(np.float64) for n in STATE_FEATURE_NAMES])
+    return sd, raw
+
+
+def test_feature_cands_hook_reorders_candidates(
+    ready: tuple[Path, Path], topic_emb: np.ndarray
+) -> None:
+    from winnow_ml.features.build import load_world, replay
+
+    processed, _ = ready
+    sd, raw = _raw_table(processed, "val")
+    got = np.full_like(raw, np.nan)
+
+    def cands(s: str, j: int) -> np.ndarray | None:
+        return (
+            sd.cand[sd.offsets[j] : sd.offsets[j + 1]][::-1].astype(np.int64)
+            if s == "val"
+            else None
+        )
+
+    def sink(s: str, j: int, f: np.ndarray) -> None:
+        got[sd.offsets[j] : sd.offsets[j + 1]] = f[::-1]
+
+    replay(
+        load_world(processed),
+        "S",
+        np.asarray(topic_emb, np.float32),
+        sink,
+        train=False,
+        feature_cands=cands,
+    )
+    np.testing.assert_array_equal(np.isnan(got), np.isnan(raw))
+    # tables store float32: the replay's float64 must round to exactly the stored values
+    np.testing.assert_array_equal(np.nan_to_num(got.astype(np.float32)), np.nan_to_num(raw))
+
+
+def test_variant_users_reproduce_cold_users(
+    ready: tuple[Path, Path], topic_emb: np.ndarray
+) -> None:
+    from winnow_ml.eval.cold_start import cold_population
+    from winnow_ml.features.build import load_world, replay
+
+    processed, _ = ready
+    sd, raw = _raw_table(processed, "val")
+    cold = cold_population(processed, sd)
+    assert cold.any()
+    world = load_world(processed)
+    offset = 1_000_000
+    got = np.full_like(raw, np.nan)
+    cold_users = set(sd.user_idx[cold].tolist())
+
+    def variants(u: int) -> list[tuple[int, list[int], int]]:
+        if u not in cold_users:
+            return []
+        items = world.hist_items.get(u)
+        lst = [] if items is None else np.asarray(items).tolist()
+        return [(offset + u, lst, int(world.hist_len.get(u, len(lst))))]
+
+    def vsink(s: str, j: int, vid: int, f: np.ndarray) -> None:
+        if s == "val":
+            assert vid == offset + int(sd.user_idx[j])
+            got[sd.offsets[j] : sd.offsets[j + 1]] = f
+
+    replay(
+        world,
+        "S",
+        np.asarray(topic_emb, np.float32),
+        lambda *_: None,
+        train=False,
+        feature_cands=lambda s, j: None,
+        variants=variants,
+        variant_sink=vsink,
+    )
+    rows = np.repeat(cold, np.diff(sd.offsets))
+    np.testing.assert_array_equal(np.isnan(got[rows]), np.isnan(raw[rows]))
+    np.testing.assert_array_equal(
+        np.nan_to_num(got[rows].astype(np.float32)), np.nan_to_num(raw[rows])
+    )

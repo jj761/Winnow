@@ -23,7 +23,7 @@ Output, aligned with the flat candidate order of ``eval.data.load_split``:
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -174,8 +174,22 @@ def replay(
     store: StateStore | None = None,
     train: bool = True,
     log: Callable[[str], None] | None = None,
+    feature_cands: Callable[[str, int], NDArray[np.int64] | None] | None = None,
+    variants: Callable[[int], Sequence[tuple[int, list[int], int]]] | None = None,
+    variant_sink: Callable[[str, int, int, NDArray[np.float64]], None] | None = None,
 ) -> StateStore:
-    """Replay ``world`` and send every computed feature block to ``sink``."""
+    """Replay ``world`` and send every computed feature block to ``sink``.
+
+    ``feature_cands(split, j)``, if given, chooses the articles whose features are computed at
+    impression ``j`` (``None`` skips the impression); events are still applied for the
+    impression's own candidates. End-to-end evaluation uses it to featurize retrieved articles.
+
+    ``variants(u)`` lists virtual users ``(id, history items oldest first, history length)``
+    seeded together with real user ``u`` (same moment, same period start); at each impression
+    of ``u`` the features of its own candidates are also computed for every virtual user and
+    sent to ``variant_sink(split, j, virtual id, features)``. Virtual users never receive
+    events, so this is exact only for users without events before the computed impressions
+    (cold-start curves use it for users first seen in the evaluated split)."""
     st: StateStore = store if store is not None else InMemoryStateStore()
     st.put_articles(
         world.aids.tolist(),
@@ -210,12 +224,22 @@ def replay(
                         seed_user(
                             st, u, items.tolist(), world.period_start, KIND_SEED, world.hist_len[u]
                         )
+                    for vid, v_items, v_len in variants(u) if variants is not None else ():
+                        if v_items:
+                            seed_user(st, vid, v_items, world.period_start, KIND_SEED, v_len)
             if compute:
                 if pool_bucket != b:
                     pool, pool_bucket = pool_snapshot(st, b), b
                 for j in range(g0, g1):
-                    c = cand[off[j] : off[j + 1]].astype(np.int64)
-                    sink(split, j, impression_features(st, int(users[j]), c, now, emb, pool))
+                    own = cand[off[j] : off[j + 1]].astype(np.int64)
+                    c = own if feature_cands is None else feature_cands(split, j)
+                    if c is not None:
+                        sink(split, j, impression_features(st, int(users[j]), c, now, emb, pool))
+                    if variants is not None and variant_sink is not None:
+                        for vid, _, _ in variants(int(users[j])):
+                            variant_sink(
+                                split, j, vid, impression_features(st, vid, own, now, emb, pool)
+                            )
             if apply:
                 for j in range(g0, g1):
                     lo, hi = off[j], off[j + 1]

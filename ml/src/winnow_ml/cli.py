@@ -189,6 +189,65 @@ def eval_baselines(
         raise typer.Exit(2) from e
 
 
+@eval_app.command("rankers")
+def eval_rankers(
+    dataset: DatasetOpt = "mind-large",
+    split: SplitOpt = "val",
+    settings: Annotated[str, typer.Option(help="Comma-separated settings to evaluate.")] = "S,O",
+) -> None:
+    """Saved rankers (seeds 0-2 per setting) on one split, with intervals and paired
+    differences against the baselines."""
+    from winnow_ml.eval.ranker_eval import SEED_TAGS, evaluate_rankers
+
+    wanted = {s.strip() for s in settings.split(",") if s.strip()}
+    evaluate_rankers(dataset, split, {k: v for k, v in SEED_TAGS.items() if k in wanted})
+
+
+@eval_app.command("rerank")
+def eval_rerank(
+    dataset: DatasetOpt = "mind-large",
+    split: SplitOpt = "val",
+    tags: Annotated[str, typer.Option(help="Comma-separated ranker runs.")] = "main,O",
+    workers: Annotated[int, typer.Option(help="Worker processes.")] = 4,
+) -> None:
+    """Re-ranker lambda sweep (accuracy vs diversity) on one split, with the Pareto figure."""
+    from winnow_ml.eval.rerank_eval import rerank_sweep
+
+    for tag in [t.strip() for t in tags.split(",") if t.strip()]:
+        res = rerank_sweep(dataset, split, tag, workers=workers)
+        typer.echo(f"[rerank] {tag}: chosen lambda {res['chosen_lambda']:g}")
+
+
+@eval_app.command("e2e")
+def eval_e2e(
+    dataset: DatasetOpt = "mind-large",
+    split: SplitOpt = "val",
+    tag: Annotated[str, typer.Option(help="Ranker run.")] = "O",
+    lam: Annotated[
+        float | None,
+        typer.Option("--lambda", help="Re-ranker lambda (default: the one chosen on val)."),
+    ] = None,
+    workers: Annotated[int, typer.Option(help="Re-ranker worker processes.")] = 4,
+) -> None:
+    """Retrieval (top 500 of the day pool) -> ranker -> re-ranker: Hit@10 and Recall@10."""
+    from winnow_ml.eval.e2e import evaluate_e2e
+
+    evaluate_e2e(dataset, split, tag, lam, workers=workers)
+
+
+@eval_app.command("cold-start")
+def eval_cold_start(
+    dataset: DatasetOpt = "mind-large",
+    split: SplitOpt = "val",
+    tag: Annotated[str, typer.Option(help="Setting-S ranker run.")] = "main",
+) -> None:
+    """nDCG@10 against history length (0/1/3/5/10/all) and simulated onboarding, for users
+    first seen in the split."""
+    from winnow_ml.eval.cold_start import evaluate_cold_start
+
+    evaluate_cold_start(dataset, split, tag)
+
+
 @eval_app.command("novelty")
 def eval_novelty(
     dataset: DatasetOpt = "mind-large",
@@ -443,6 +502,99 @@ def report() -> None:
     from winnow_ml.report import write_results
 
     typer.echo(f"wrote {write_results()}")
+
+
+@app.command("export")
+def export_cmd(
+    version: Annotated[str, typer.Option(help="Bundle name under models/.")] = "v1",
+    dataset: DatasetOpt = "mind-large",
+    ranker: Annotated[str, typer.Option(help="Ranker run to serve.")] = "O",
+    split: Annotated[str, typer.Option(help="Split whose results go in the model card.")] = "test",
+) -> None:
+    """Write the serving bundle models/<version>/ (ONNX graphs, calibration, feature spec,
+    classifiers, encoder, metrics, model card) and check every graph against PyTorch."""
+    import numpy as np
+    import torch
+    import yaml
+
+    from winnow_ml.data.datasets import get_dataset
+    from winnow_ml.eval.ranker_eval import ranker_dir
+    from winnow_ml.export import export_bundle, onnx_run
+    from winnow_ml.model_card import collect_metrics, model_card
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.train.ranker import load_ranker
+
+    processed = get_dataset(dataset).processed_dir
+    _, _, ckpt = load_ranker(ranker_dir(dataset, ranker))
+    tt_dir = models_dir() / "two_tower" / dataset / str(ckpt["two_tower"])
+    enc_cfg = yaml.safe_load((repo_root() / "config" / "text_encoder.yaml").read_text("utf-8"))
+    encoder = {"key": enc_cfg["default"], **enc_cfg["candidates"][enc_cfg["default"]]}
+    metrics = collect_metrics(dataset, split, ranker)
+    out = models_dir() / version
+    manifest = export_bundle(
+        out,
+        tt_dir,
+        ranker_dir(dataset, ranker),
+        processed,
+        models_dir() / "category_clf" / dataset,
+        encoder,
+        metrics,
+        lambda man: model_card(metrics, man, encoder),
+    )
+    # Parity on the real weights: random inputs shaped like serving's.
+    from winnow_ml.train.two_tower import load_model
+
+    tt, _ = load_model(tt_dir)
+    rk, _, _ = load_ranker(ranker_dir(dataset, ranker))
+    rng = np.random.default_rng(0)
+    n, length, g = 1000, tt.cfg.max_hist, 20
+    text = rng.normal(size=(n, tt.cfg.text_dim)).astype(np.float32) / 20
+    cat = rng.integers(0, tt.cfg.n_cat + 1, n).astype(np.int64)
+    sub = rng.integers(0, tt.cfg.n_sub + 1, n).astype(np.int64)
+    worst = 0.0
+    with torch.no_grad():
+        for name, tower in (("item_tower", tt.item), ("ranker_item_tower", rk.towers.item)):
+            want = tower(
+                torch.from_numpy(text), torch.from_numpy(cat), torch.from_numpy(sub), torch.zeros(n)
+            ).numpy()
+            (got,) = onnx_run(out / f"{name}.onnx", {"text": text, "cat": cat, "sub": sub})
+            worst = max(worst, float(np.abs(got - want).max()))
+        vecs = tt.item(
+            torch.from_numpy(text), torch.from_numpy(cat), torch.from_numpy(sub), torch.zeros(n)
+        ).numpy()
+        b = n // g
+        lens = rng.integers(0, length + 1, b)
+        mask = (np.arange(length)[None] < lens[:, None]).astype(np.float32)
+        hist = vecs[rng.integers(0, n, (b, length))] * mask[..., None]
+        want_u = tt.user(torch.from_numpy(hist), torch.from_numpy(mask > 0.5)).numpy()
+        (got_u,) = onnx_run(out / "user_tower.onnx", {"hist": hist, "mask": mask})
+        worst = max(worst, float(np.abs(got_u - want_u).max()))
+        cand = vecs[rng.integers(0, n, (b, g))]
+        dense = rng.normal(size=(b, g, rk.cfg.n_dense)).astype(np.float32)
+        cc = rng.integers(0, tt.cfg.n_cat + 1, (b, g)).astype(np.int64)
+        cs = rng.integers(0, tt.cfg.n_sub + 1, (b, g)).astype(np.int64)
+        h, mk = torch.from_numpy(hist), torch.from_numpy(mask > 0.5)
+        want_l, want_a = rk(
+            rk.towers.user(h, mk),
+            h,
+            mk,
+            torch.from_numpy(cand),
+            torch.from_numpy(dense),
+            torch.from_numpy(cc),
+            torch.from_numpy(cs),
+        )
+        got_l, got_a = onnx_run(
+            out / "ranker.onnx",
+            {"hist": hist, "mask": mask, "cand": cand, "dense": dense, "cat": cc, "sub": cs},
+        )
+        worst = max(
+            worst,
+            float(np.abs(got_l - want_l.numpy()).max()),
+            float(np.abs(got_a - want_a.numpy()).max()),
+        )
+    typer.echo(f"[export] {out}: {len(manifest['files'])} files; max |ONNX - PyTorch| {worst:.2e}")
+    if worst > 1e-4:
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":

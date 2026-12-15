@@ -1,0 +1,194 @@
+import numpy as np
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from winnow_core.rerank import RerankConfig, dedupe, mmr_order, rerank
+from winnow_core.rerank.explore import (
+    EXPLORE_SLOTS,
+    beta_params,
+    fill_explore_slots,
+    is_fresh,
+    thompson_pick,
+)
+
+
+def unit(rows: list[list[float]]) -> np.ndarray:
+    a = np.asarray(rows, dtype=np.float64)
+    return a / np.linalg.norm(a, axis=1, keepdims=True)
+
+
+def random_unit(n: int, d: int, seed: int) -> np.ndarray:
+    x = np.random.default_rng(seed).normal(size=(n, d))
+    return x / np.linalg.norm(x, axis=1, keepdims=True)
+
+
+# --- dedupe ---------------------------------------------------------------------------------
+
+
+def test_dedupe_keeps_higher_scored_copy() -> None:
+    emb = unit([[1, 0, 0], [1, 0.01, 0], [0, 1, 0]])
+    kept = dedupe(np.array([0.2, 0.9, 0.5]), emb)
+    assert kept.tolist() == [1, 2]  # item 0 duplicates the higher-scored item 1
+
+
+def test_dedupe_threshold_is_strict() -> None:
+    emb = unit([[1, 0], [0.92, np.sqrt(1 - 0.92**2)]])  # cosine exactly 0.92
+    assert dedupe(np.array([1.0, 0.5]), emb, threshold=0.92).tolist() == [0, 1]
+    assert dedupe(np.array([1.0, 0.5]), emb, threshold=0.91).tolist() == [0]
+
+
+def test_dedupe_empty() -> None:
+    assert dedupe(np.zeros(0), np.zeros((0, 4))).tolist() == []
+
+
+def test_dedupe_chain_compares_with_kept_only() -> None:
+    # a~b and b~c but a not~c: b is dropped (duplicate of a); c survives.
+    emb = unit([[1, 0], [np.cos(0.3), np.sin(0.3)], [np.cos(0.6), np.sin(0.6)]])
+    assert dedupe(np.array([3.0, 2.0, 1.0]), emb, threshold=0.95).tolist() == [0, 2]
+
+
+# --- MMR and the category cap ---------------------------------------------------------------
+
+
+@given(st.integers(1, 40), st.integers(0, 10_000))
+@settings(max_examples=50, deadline=None)
+def test_lambda_one_is_score_order(m: int, seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    scores = rng.random(m)
+    order = mmr_order(scores, random_unit(m, 8, seed), np.full(m, -1), lam=1.0)
+    assert order.tolist() == np.argsort(-scores, kind="stable").tolist()
+
+
+@given(st.integers(1, 40), st.integers(0, 10_000), st.floats(0.0, 1.0))
+@settings(max_examples=50, deadline=None)
+def test_mmr_is_a_permutation(m: int, seed: int, lam: float) -> None:
+    rng = np.random.default_rng(seed)
+    order = mmr_order(rng.random(m), random_unit(m, 8, seed), rng.integers(-1, 4, m), lam=lam)
+    assert sorted(order.tolist()) == list(range(m))
+
+
+def test_mmr_first_pick_is_top_score() -> None:
+    rng = np.random.default_rng(0)
+    scores = rng.random(20)
+    order = mmr_order(scores, random_unit(20, 8, 1), np.zeros(20, dtype=int), lam=0.3, cap=99)
+    assert order[0] == int(np.argmax(scores))
+
+
+def test_mmr_promotes_a_different_item() -> None:
+    # Two near-identical high scorers and one different item slightly below.
+    emb = unit([[1, 0], [1, 0.05], [0, 1]])
+    scores = np.array([1.0, 0.95, 0.9])
+    assert mmr_order(scores, emb, np.full(3, -1), lam=1.0).tolist() == [0, 1, 2]
+    assert mmr_order(scores, emb, np.full(3, -1), lam=0.5).tolist() == [0, 2, 1]
+
+
+def test_category_cap_per_block() -> None:
+    m = 24
+    scores = np.linspace(1.0, 0.0, m)
+    cats = np.array([0] * 12 + [1] * 4 + [2] * 4 + [3] * 4)
+    order = mmr_order(scores, random_unit(m, 8, 0), cats, lam=1.0, cap=3, block=10)
+    assert np.bincount(cats[order[:10]], minlength=4).max() <= 3
+    assert order[10:13].tolist() == [3, 4, 5]  # the cap resets in the next block
+    # Within the cap, higher scores come first.
+    assert order[:3].tolist() == [0, 1, 2]
+    assert order[3] == 12
+
+
+def test_cap_relaxes_when_nothing_fits() -> None:
+    cats = np.zeros(6, dtype=int)  # one category only
+    order = mmr_order(np.arange(6.0)[::-1], random_unit(6, 4, 0), cats, lam=1.0, cap=2, block=10)
+    assert order.tolist() == [0, 1, 2, 3, 4, 5]
+
+
+def test_unknown_category_is_not_capped() -> None:
+    cats = np.full(6, -1)
+    order = mmr_order(np.arange(6.0)[::-1], random_unit(6, 4, 0), cats, lam=1.0, cap=1, block=10)
+    assert order.tolist() == [0, 1, 2, 3, 4, 5]
+
+
+def test_cap_resets_each_block() -> None:
+    cats = np.array([0, 0, 1, 1, 0, 0])
+    order = mmr_order(np.arange(6.0)[::-1], random_unit(6, 4, 0), cats, lam=1.0, cap=1, block=2)
+    assert order.tolist() == [0, 2, 1, 3, 4, 5]
+
+
+def test_n_limits_output() -> None:
+    order = mmr_order(np.arange(30.0), random_unit(30, 4, 0), np.full(30, -1), n=10)
+    assert len(order) == 10
+
+
+def test_equal_scores() -> None:
+    order = mmr_order(np.ones(5), random_unit(5, 4, 0), np.full(5, -1), lam=0.8)
+    assert sorted(order.tolist()) == list(range(5))
+
+
+# --- full re-rank ---------------------------------------------------------------------------
+
+
+def test_rerank_drops_duplicates_and_keeps_indices() -> None:
+    emb = unit([[1, 0, 0], [1, 0.01, 0], [0, 1, 0], [0, 0, 1]])
+    out = rerank(np.array([0.9, 0.8, 0.7, 0.6]), emb, np.array([0, 0, 1, 2]))
+    assert 1 not in out.tolist()
+    assert sorted(out.tolist()) == [0, 2, 3]
+    assert out[0] == 0
+
+
+def test_rerank_without_dedupe() -> None:
+    emb = unit([[1, 0], [1, 0.01]])
+    out = rerank(np.array([0.9, 0.8]), emb, np.array([0, 0]), RerankConfig(dedupe=False))
+    assert out.tolist() == [0, 1]
+
+
+# --- exploration ----------------------------------------------------------------------------
+
+
+def test_freshness() -> None:
+    assert is_fresh(1.0, 10)
+    assert not is_fresh(6.0, 10)
+    assert not is_fresh(1.0, 50)
+
+
+def test_beta_params_prior_mean() -> None:
+    a, b = beta_params(np.array([0]), np.array([0]), np.array([0.05]))
+    assert a[0] / (a[0] + b[0]) == pytest.approx(0.05)
+    a, b = beta_params(np.array([30]), np.array([20]), np.array([0.05]))  # clicks clipped
+    assert a[0] - 0.05 * 20 == pytest.approx(20)
+    assert b[0] == pytest.approx(0.95 * 20)
+
+
+def test_thompson_prefers_strong_article_and_reports_probability() -> None:
+    rng = np.random.default_rng(0)
+    a, b = beta_params(np.array([0, 40]), np.array([45, 45]), np.array([0.05, 0.05]))
+    picks = [thompson_pick(a, b, rng)[0] for _ in range(200)]
+    assert np.mean(np.array(picks) == 1) > 0.95
+    _, prob = thompson_pick(a, b, rng)
+    assert 0.0 <= prob <= 1.0
+
+
+def test_thompson_probability_matches_frequency() -> None:
+    rng = np.random.default_rng(1)
+    a, b = beta_params(np.zeros(3, int), np.zeros(3, int), np.array([0.05, 0.05, 0.05]))
+    results = [thompson_pick(a, b, rng, mc_draws=400) for _ in range(300)]
+    freq = np.bincount([r[0] for r in results], minlength=3) / 300
+    assert np.allclose(freq, 1 / 3, atol=0.1)
+    assert np.mean([r[1] for r in results]) == pytest.approx(1 / 3, abs=0.05)
+
+
+def test_thompson_empty_raises() -> None:
+    with pytest.raises(ValueError):
+        thompson_pick(np.zeros(0), np.zeros(0), np.random.default_rng(0))
+
+
+def test_fill_explore_slots() -> None:
+    order = list(range(100, 120))
+    merged, flags = fill_explore_slots(order, [7, 8, 9, 10])
+    assert [merged[i] for i in range(20) if flags[i]] == [7, 8, 9, 10]
+    assert [i for i, f in enumerate(flags) if f] == [EXPLORE_SLOTS[0], EXPLORE_SLOTS[1], 13, 18]
+    assert [m for m, f in zip(merged, flags, strict=True) if not f] == order
+
+
+def test_fill_explore_removes_duplicates_and_handles_short_lists() -> None:
+    merged, flags = fill_explore_slots([1, 2, 3], [2, 9])
+    assert merged == [1, 3, 2, 9]
+    assert flags == [False, False, True, True]

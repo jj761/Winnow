@@ -226,6 +226,115 @@ mind-small, val:
 | **ranker `no_dense`** (S) | dense=False | 2 | 0.6463 | 0.2896 | **0.3710** | 0.3794 | 0.5614 | 0.1366 → 0.0006 (platt) |
 | **ranker `O`** (O) | setting=O | 4 | 0.7260 | 0.3510 | **0.4448** | 0.4599 | 0.6208 | 0.1319 → 0.0007 (platt) |
 
+## Re-ranker
+
+The ranker's top 50 per impression go through duplicate removal (text cosine > 0.92), MMR and a cap of 3 per category in each block of 10. λ is chosen on val: the highest ILD@10 within 1% (relative) of the nDCG@10 at λ = 1, i.e. without MMR.
+
+### mind-large, val, ranker `main`
+
+| Order | nDCG@10 | ILD@10 | categories in top 10 | nDCG@10 vs λ = 1 |
+|---|---|---|---|---|
+| ranker only | 0.4347 | 0.9196 | 5.18 |  |
+| duplicate removal only | 0.4347 | 0.9196 | 5.18 |  |
+| category cap only | 0.4273 | 0.9291 | 5.67 |  |
+| re-ranked, λ = 1 | 0.4273 | 0.9291 | 5.67 | +0.00% |
+| re-ranked, λ = 0.9 | 0.4268 | 0.9314 | 5.71 | -0.12% |
+| re-ranked, λ = 0.8 | 0.4260 | 0.9342 | 5.75 | -0.31% |
+| re-ranked, λ = 0.7 **(chosen)** | 0.4246 | 0.9376 | 5.80 | -0.64% |
+| re-ranked, λ = 0.6 | 0.4222 | 0.9417 | 5.87 | -1.20% |
+| re-ranked, λ = 0.5 | 0.4183 | 0.9467 | 5.95 | -2.10% |
+
+Pareto figure: `results/figures/rerank_mind-large_val_main.png`.
+
+### mind-large, val, ranker `O`
+
+| Order | nDCG@10 | ILD@10 | categories in top 10 | nDCG@10 vs λ = 1 |
+|---|---|---|---|---|
+| ranker only | 0.4617 | 0.9192 | 5.51 |  |
+| duplicate removal only | 0.4617 | 0.9193 | 5.51 |  |
+| category cap only | 0.4553 | 0.9271 | 5.91 |  |
+| re-ranked, λ = 1 | 0.4552 | 0.9271 | 5.91 | +0.00% |
+| re-ranked, λ = 0.9 | 0.4550 | 0.9294 | 5.95 | -0.05% |
+| re-ranked, λ = 0.8 | 0.4545 | 0.9321 | 5.99 | -0.17% |
+| re-ranked, λ = 0.7 | 0.4534 | 0.9355 | 6.04 | -0.41% |
+| re-ranked, λ = 0.6 **(chosen)** | 0.4513 | 0.9396 | 6.10 | -0.86% |
+| re-ranked, λ = 0.5 | 0.4478 | 0.9448 | 6.17 | -1.64% |
+
+Pareto figure: `results/figures/rerank_mind-large_val_O.png`.
+
+### mind-small, val, ranker `main`
+
+| Order | nDCG@10 | ILD@10 | categories in top 10 | nDCG@10 vs λ = 1 |
+|---|---|---|---|---|
+| ranker only | 0.4118 | 0.9120 | 5.06 |  |
+| duplicate removal only | 0.4118 | 0.9120 | 5.06 |  |
+| category cap only | 0.4041 | 0.9243 | 5.66 |  |
+| re-ranked, λ = 1 | 0.4041 | 0.9243 | 5.66 | +0.00% |
+| re-ranked, λ = 0.9 | 0.4038 | 0.9266 | 5.69 | -0.07% |
+| re-ranked, λ = 0.8 | 0.4031 | 0.9294 | 5.73 | -0.25% |
+| re-ranked, λ = 0.7 | 0.4018 | 0.9327 | 5.78 | -0.56% |
+| re-ranked, λ = 0.6 **(chosen)** | 0.4002 | 0.9370 | 5.84 | -0.96% |
+| re-ranked, λ = 0.5 | 0.3966 | 0.9424 | 5.92 | -1.84% |
+
+Pareto figure: `results/figures/rerank_mind-small_val_main.png`.
+
+### mind-small, val, ranker `O`
+
+| Order | nDCG@10 | ILD@10 | categories in top 10 | nDCG@10 vs λ = 1 |
+|---|---|---|---|---|
+| ranker only | 0.4448 | 0.9148 | 5.30 |  |
+| duplicate removal only | 0.4448 | 0.9148 | 5.30 |  |
+| category cap only | 0.4382 | 0.9241 | 5.83 |  |
+| re-ranked, λ = 1 | 0.4382 | 0.9241 | 5.83 | +0.00% |
+| re-ranked, λ = 0.9 | 0.4382 | 0.9265 | 5.86 | -0.01% |
+| re-ranked, λ = 0.8 | 0.4376 | 0.9294 | 5.91 | -0.15% |
+| re-ranked, λ = 0.7 | 0.4361 | 0.9330 | 5.96 | -0.49% |
+| re-ranked, λ = 0.6 **(chosen)** | 0.4341 | 0.9375 | 6.02 | -0.94% |
+| re-ranked, λ = 0.5 | 0.4311 | 0.9428 | 6.09 | -1.62% |
+
+Pareto figure: `results/figures/rerank_mind-small_val_O.png`.
+
+## Whole pipeline
+
+Retrieval of the top 500 of the day pool by the two-tower model, the ranker over those 500 with features computed at each impression's time, then the re-ranker. Recall@10 in retrieval order equals the two-tower's day-pool Recall@10.
+
+### mind-small, val, ranker `main` (setting S), λ = 0.6
+
+Retrieval keeps 25.1% of clicks in its top 500 (30,270 impressions with a click).
+
+| Top 10 taken from | Recall@10 | Hit@10 |
+|---|---|---|
+| retrieval order | 0.0231 | 0.0341 |
+| ranked | 0.0371 | 0.0514 |
+| ranked, duplicates removed | 0.0371 | 0.0514 |
+| ranked, category cap | 0.0313 | 0.0442 |
+| both, λ = 1 (no MMR) | 0.0313 | 0.0442 |
+| re-ranked (chosen λ) | 0.0286 | 0.0410 |
+
+## Cold start
+
+nDCG@10 with each user's history cut to its newest 0 / 1 / 3 / 5 / 10 clicks / all, for users with no impression before the split (their state comes only from that history). *onboarding*: an empty history replaced by the 2 most clicked training articles from each of the user's 3 most read categories.
+
+### mind-large, val: 56,352 users first seen in this split (70,635 impressions)
+
+| Model | 0 | 1 | 3 | 5 | 10 | all | onboarding |
+|---|---|---|---|---|---|---|---|
+| popularity-S | 0.3088 | 0.3088 | 0.3088 | 0.3088 | 0.3088 | 0.3088 | 0.3088 |
+| content-cosine | 0.2763 | 0.3262 | 0.3522 | 0.3639 | 0.3741 | 0.3778 | 0.3176 |
+| winnow | 0.3366 | 0.3599 | 0.3902 | 0.4052 | 0.4195 | 0.4265 | 0.3572 |
+
+Figure: `results/figures/cold_start_mind-large_val.png`.
+
+### mind-small, val: 3,988 users first seen in this split (4,958 impressions)
+
+| Model | 0 | 1 | 3 | 5 | 10 | all | onboarding |
+|---|---|---|---|---|---|---|---|
+| popularity-S | 0.2992 | 0.2992 | 0.2992 | 0.2992 | 0.2992 | 0.2992 | 0.2992 |
+| content-cosine | 0.2760 | 0.3210 | 0.3447 | 0.3613 | 0.3730 | 0.3771 | 0.3162 |
+| winnow | 0.3148 | 0.3409 | 0.3745 | 0.3893 | 0.4012 | 0.4076 | 0.3555 |
+
+Figure: `results/figures/cold_start_mind-small_val.png`.
+
 ## Two-tower retrieval
 
 Recall@K of the clicked article: `pool` ranks the day's candidate pool, `corpus` every article. AUC and nDCG@10 score the impression's own candidates with the same vectors. One seed unless the tag says otherwise.
@@ -238,6 +347,8 @@ mind-large, val:
 | linear | log_q=True, item_tower=linear | 2 | 0.0575 | 0.2278 | 0.0286 | 0.5832 | 0.3250 |
 | main | log_q=True | 5 | 0.0582 | 0.2086 | 0.0318 | 0.5708 | 0.3158 |
 | no_logq | default | 2 | 0.0824 | 0.2310 | 0.0212 | 0.6536 | 0.3813 |
+| no_logq_s1 | seed=1 | 2 | 0.0856 | 0.2353 | 0.0208 | 0.6530 | 0.3822 |
+| no_logq_s2 | seed=2 | 5 | 0.0838 | 0.2313 | 0.0220 | 0.6560 | 0.3837 |
 
 mind-small, val:
 

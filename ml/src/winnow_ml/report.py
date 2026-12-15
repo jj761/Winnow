@@ -524,6 +524,160 @@ def _ranker_section(root: Path) -> list[str]:
     return lines
 
 
+def _ci_str(d: dict[str, float]) -> str:
+    return f"{_f(d['mean'])} [{_f(d['lo'])}, {_f(d['hi'])}]"
+
+
+def _winnow_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for ds in DATASETS:
+        for split in ("val", "test"):
+            p = root / "results" / "metrics" / f"winnow_{ds}_{split}.json"
+            if not p.exists():
+                continue
+            res = json.loads(p.read_text(encoding="utf-8"))
+            rows: list[list[str]] = []
+            for setting, v in res["settings"].items():
+                sm = v["summary"]
+                diffs = "; ".join(
+                    f"vs {MODEL_LABEL.get(ref, ref)}: {_ci_str(d['ndcg@10'])}"
+                    for ref, d in v["diff_vs"].items()
+                )
+                rows.append(
+                    [
+                        f"ranker ({setting})",
+                        str(len(v["tags"])),
+                        _ms(sm["ranking/ndcg@10"]),
+                        _ci_str(v["ci95"]["ndcg@10"]),
+                        _ms(sm["ranking/auc"]),
+                        _ms(sm["ranking/mrr"]),
+                        _ms(sm["ranking/new/ndcg@10"]),
+                        _ms(sm["calibration/ece"]),
+                        diffs,
+                    ]
+                )
+            lines += [
+                f"### {ds}, {split}",
+                "",
+                *_table(
+                    [
+                        "Model",
+                        "seeds",
+                        "nDCG@10 (mean ± std)",
+                        "nDCG@10 95% CI",
+                        "AUC",
+                        "MRR",
+                        "new nDCG@10",
+                        "ECE",
+                        "paired difference in nDCG@10 (95% CI)",
+                    ],
+                    rows,
+                ),
+                "",
+            ]
+    return lines
+
+
+def _rerank_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for p in sorted((root / "results" / "metrics").glob("rerank_*.json")):
+        r = json.loads(p.read_text(encoding="utf-8"))
+        base = r["ranker_only"]
+        rows = [
+            [
+                "ranker only",
+                _f(base["ndcg@10"]),
+                _f(base["ild@10"]),
+                _f(base["cat_coverage@10"], 2),
+                "",
+            ]
+        ]
+        for name, label in (
+            ("dedupe_only", "duplicate removal only"),
+            ("cap_only", "category cap only"),
+        ):
+            c = r.get("components", {}).get(name)
+            if c:
+                rows.append(
+                    [label, _f(c["ndcg@10"]), _f(c["ild@10"]), _f(c["cat_coverage@10"], 2), ""]
+                )
+        ref = r["lambdas"]["1"]["ndcg@10"]
+        for lam, v in sorted(r["lambdas"].items(), key=lambda kv: -float(kv[0])):
+            mark = " **(chosen)**" if float(lam) == float(r["chosen_lambda"]) else ""
+            rows.append(
+                [
+                    f"re-ranked, λ = {lam}{mark}",
+                    _f(v["ndcg@10"]),
+                    _f(v["ild@10"]),
+                    _f(v["cat_coverage@10"], 2),
+                    f"{(v['ndcg@10'] / ref - 1) * 100:+.2f}%",
+                ]
+            )
+        lines += [
+            f"### {r['dataset']}, {r['split']}, ranker `{r['tag']}`",
+            "",
+            *_table(
+                ["Order", "nDCG@10", "ILD@10", "categories in top 10", "nDCG@10 vs λ = 1"], rows
+            ),
+            "",
+            f"Pareto figure: `results/figures/{p.stem}.png`.",
+            "",
+        ]
+    return lines
+
+
+def _e2e_section(root: Path) -> list[str]:
+    stage_label = {
+        "retrieval": "retrieval order",
+        "ranker": "ranked",
+        "dedupe_only": "ranked, duplicates removed",
+        "cap_only": "ranked, category cap",
+        "reranked_lambda1": "both, λ = 1 (no MMR)",
+        "reranked": "re-ranked (chosen λ)",
+    }
+    lines: list[str] = []
+    for p in sorted((root / "results" / "metrics").glob("e2e_*.json")):
+        r = json.loads(p.read_text(encoding="utf-8"))
+        st = r["stages"]
+        rows = [
+            [stage_label.get(name, name), _f(v["recall@10"]), _f(v["hit@10"])]
+            for name, v in st.items()
+        ]
+        lines += [
+            f"### {r['dataset']}, {r['split']}, ranker `{r['ranker']}` (setting {r['setting']}), "
+            f"λ = {r['lambda']:g}",
+            "",
+            f"Retrieval keeps {r['retrieval/recall@' + str(r['k'])]:.1%} of clicks in its top "
+            f"{r['k']} ({r['n_impressions']:,} impressions with a click).",
+            "",
+            *_table(["Top 10 taken from", "Recall@10", "Hit@10"], rows),
+            "",
+        ]
+    return lines
+
+
+def _cold_section(root: Path) -> list[str]:
+    lines: list[str] = []
+    for p in sorted((root / "results" / "metrics").glob("cold_start_*.json")):
+        r = json.loads(p.read_text(encoding="utf-8"))
+        levels = r["levels"]
+        rows = [
+            [MODEL_LABEL.get(m, m), *[_f(by[n]["ndcg@10"]) if n in by else "" for n in levels]]
+            for m, by in r["results"].items()
+        ]
+        pop = r["population"]
+        lines += [
+            f"### {r['dataset']}, {r['split']}: {pop['users']:,} users first seen in this split "
+            f"({pop['impressions']:,} impressions)",
+            "",
+            *_table(["Model", *[f"{n}" for n in levels]], rows),
+            "",
+            f"Figure: `results/figures/{p.stem}.png`.",
+            "",
+        ]
+    return lines
+
+
 def _reference_section(root: Path) -> list[str]:
     p = root / "results" / "reference" / "mind_paper_table3.yaml"
     if not p.exists():
@@ -598,6 +752,52 @@ def render(root: Path | None = None) -> str:
             "fit); 15 bins.",
             "",
             *rk,
+        ]
+    win = _winnow_section(root)
+    if win:
+        lines += [
+            "## Winnow ranker over seeds",
+            "",
+            "Mean ± std over seeds 0-2; 95% intervals from a cluster bootstrap over users "
+            "(2,000 resamples) of the per-impression metric averaged over seeds; paired "
+            "differences per impression against the strongest setting-S baseline (and, for "
+            "setting O, against popularity-O).",
+            "",
+            *win,
+        ]
+    rr = _rerank_section(root)
+    if rr:
+        lines += [
+            "## Re-ranker",
+            "",
+            "The ranker's top 50 per impression go through duplicate removal (text cosine > "
+            "0.92), MMR and a cap of 3 per category in each block of 10. λ is chosen on val: "
+            "the highest ILD@10 within 1% (relative) of the nDCG@10 at λ = 1, i.e. without MMR.",
+            "",
+            *rr,
+        ]
+    e2e = _e2e_section(root)
+    if e2e:
+        lines += [
+            "## Whole pipeline",
+            "",
+            "Retrieval of the top 500 of the day pool by the two-tower model, the ranker over "
+            "those 500 with features computed at each impression's time, then the re-ranker. "
+            "Recall@10 in retrieval order equals the two-tower's day-pool Recall@10.",
+            "",
+            *e2e,
+        ]
+    cold = _cold_section(root)
+    if cold:
+        lines += [
+            "## Cold start",
+            "",
+            "nDCG@10 with each user's history cut to its newest 0 / 1 / 3 / 5 / 10 clicks / all, "
+            "for users with no impression before the split (their state comes only from that "
+            "history). *onboarding*: an empty history replaced by the 2 most clicked training "
+            "articles from each of the user's 3 most read categories.",
+            "",
+            *cold,
         ]
     tt = _two_tower_section(root)
     if tt:

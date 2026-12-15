@@ -1,0 +1,81 @@
+"""Exploration for fresh articles (live serving only).
+
+Positions 4 and 9 of each block of 10 (1-based) are filled by Thompson sampling over fresh
+articles: each article's click-through rate has a Beta posterior whose prior is centred on its
+category's CTR; one draw per article, the highest draw wins. The probability that the chosen
+article would be chosen is estimated with Monte-Carlo draws and logged with the impression, so
+off-policy estimates can reweight exploration slots later.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from numpy.typing import NDArray
+
+EXPLORE_SLOTS = (3, 8)  # 0-based positions within a block of 10
+FRESH_MAX_AGE_HOURS = 6.0
+FRESH_MAX_VIEWS = 50
+PRIOR_STRENGTH = 20.0  # pseudo-views behind the category CTR
+MC_DRAWS = 100
+
+
+def is_fresh(age_hours: float, views: int) -> bool:
+    return age_hours < FRESH_MAX_AGE_HOURS and views < FRESH_MAX_VIEWS
+
+
+def beta_params(
+    clicks: NDArray[np.integer],
+    views: NDArray[np.integer],
+    category_ctr: NDArray[np.floating],
+    strength: float = PRIOR_STRENGTH,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Posterior Beta(a, b) per article. Clicks are clipped to views."""
+    v = np.asarray(views, dtype=np.float64)
+    c = np.minimum(np.asarray(clicks, dtype=np.float64), v)
+    ctr = np.clip(np.asarray(category_ctr, dtype=np.float64), 1e-4, 1 - 1e-4)
+    return ctr * strength + c, (1.0 - ctr) * strength + (v - c)
+
+
+def thompson_pick(
+    a: NDArray[np.float64],
+    b: NDArray[np.float64],
+    rng: np.random.Generator,
+    mc_draws: int = MC_DRAWS,
+) -> tuple[int, float]:
+    """(index of the chosen article, estimated probability that it is chosen)."""
+    if len(a) == 0:
+        raise ValueError("no fresh articles to explore")
+    draw: NDArray[np.float64] = rng.beta(a, b)
+    pick = int(np.argmax(draw))
+    sims: NDArray[np.float64] = rng.beta(a[:, None], b[:, None], size=(len(a), mc_draws))
+    winners: NDArray[np.intp] = np.argmax(sims, axis=0)
+    prob = int(np.count_nonzero(winners == pick)) / mc_draws
+    return pick, prob
+
+
+def fill_explore_slots(
+    order: list[int],
+    explore: list[int],
+    block: int = 10,
+    slots: tuple[int, ...] = EXPLORE_SLOTS,
+) -> tuple[list[int], list[bool]]:
+    """Insert ``explore`` items (in order) at the exploration slots of ``order``.
+
+    Returns the merged list and a flag per position telling whether it came from exploration.
+    Explore items already present in ``order`` are removed from their ranked position first.
+    """
+    taken = set(explore)
+    ranked = [i for i in order if i not in taken]
+    out: list[int] = []
+    flags: list[bool] = []
+    ri = ei = 0
+    while ri < len(ranked) or ei < len(explore):
+        use_explore = ei < len(explore) and (len(out) % block in slots or ri >= len(ranked))
+        if use_explore:
+            out.append(explore[ei])
+            ei += 1
+        else:
+            out.append(ranked[ri])
+            ri += 1
+        flags.append(use_explore)
+    return out, flags

@@ -1,0 +1,14 @@
+# Re-ranker settings. `lambda` is chosen on val by `winnow eval rerank` (highest ILD@10 within
+# 1% relative nDCG@10 of lambda = 1) and copied here per dataset and ranker run before any
+# test-split run; serving and the whole-pipeline evaluation read it from here.
+top: 50
+cap: 3
+block: 10
+dup_threshold: 0.92
+lambda:
+  mind-small:
+    main: 0.6
+    O: 0.6
+  mind-large:
+    O: 0.6
+    main: 0.7

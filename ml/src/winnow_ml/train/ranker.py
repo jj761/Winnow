@@ -55,6 +55,7 @@ from winnow_ml.models.ranker import (
     ranker_from_two_tower,
     set_towers_trainable,
 )
+from winnow_ml.models.towers import TowerConfig
 from winnow_ml.train.losses import ranker_loss
 from winnow_ml.train.two_tower import (
     ArticleTable,
@@ -111,6 +112,26 @@ def dense_names(processed: Path) -> list[str]:
     return [*STATE_FEATURE_NAMES, *missing]
 
 
+def dense_block(
+    raw: NDArray[np.float64], norm: dict[str, Any], names: list[str]
+) -> NDArray[np.float32]:
+    """Model inputs from raw state features (columns in ``STATE_FEATURE_NAMES`` order, NaN =
+    missing): standardized values (missing -> the feature's default), then the indicators."""
+    col = {n: j for j, n in enumerate(names)}
+    block = np.zeros((len(raw), len(names)), dtype=np.float32)
+    for k, name in enumerate(STATE_FEATURE_NAMES):
+        st = norm[name]
+        x = raw[:, k]
+        miss = np.isnan(x)
+        x = np.where(miss, float(st["default"]), x)
+        block[:, col[name]] = (_transform(x, str(st["transform"])) - float(st["mean"])) / float(
+            st["std"]
+        )
+        if f"{name}_missing" in col:
+            block[:, col[f"{name}_missing"]] = miss
+    return block
+
+
 def _cache_key(processed: Path, d: Path) -> str:
     h = hashlib.sha256((features_dir(processed) / "norm.json").read_bytes())
     for part in sorted(d.glob("part-*.parquet")):
@@ -148,25 +169,16 @@ def dense_matrix(
         )
     else:
         out = np.zeros(shape, dtype=np.float16)
-    col = {n: j for j, n in enumerate(names)}
     filled = np.zeros(len(sd.cand), dtype=bool)
     for part in sorted(d.glob("part-*.parquet")):
         df = pl.read_parquet(part, columns=["imp_id", "pos", *STATE_FEATURE_NAMES])
         rows = candidate_rows(sd, df["imp_id"].to_numpy(), df["pos"].to_numpy())
         order = np.argsort(rows)  # write rows in increasing order (memmap friendly)
         rows = rows[order]
-        block = np.zeros((len(rows), len(names)), dtype=np.float32)
-        for name in STATE_FEATURE_NAMES:
-            st = norm[name]
-            x = df[name].to_numpy().astype(np.float64)[order]
-            miss = np.isnan(x)
-            x = np.where(miss, float(st["default"]), x)
-            block[:, col[name]] = (_transform(x, str(st["transform"])) - float(st["mean"])) / float(
-                st["std"]
-            )
-            if f"{name}_missing" in col:
-                block[:, col[f"{name}_missing"]] = miss
-        out[rows] = block.astype(np.float16)
+        raw = np.column_stack(
+            [df[name].to_numpy().astype(np.float64)[order] for name in STATE_FEATURE_NAMES]
+        )
+        out[rows] = dense_block(raw, norm, names).astype(np.float16)
         filled[rows] = True
     if not filled.all():
         raise ValueError(f"feature table {d} misses {int((~filled).sum())} candidates")
@@ -502,6 +514,17 @@ def save_ranker(res: RankerResult, model_dir: Path, two_tower_dir: Path) -> None
         },
         model_dir / "model.pt",
     )
+
+
+def load_ranker(model_dir: Path) -> tuple[Ranker, Calibrator, dict[str, Any]]:
+    """The saved ranker (eval mode), its calibrator and the raw checkpoint metadata."""
+    ckpt = torch.load(model_dir / "model.pt", weights_only=True)
+    rc = dict(ckpt["ranker"])
+    rc["mlp"] = tuple(rc["mlp"])
+    model = Ranker(RankerConfig(**rc), TowerConfig(**ckpt["tower"]))
+    model.load_state_dict(ckpt["state_dict"])
+    model.eval()
+    return model, Calibrator(**ckpt["calibrator"]), ckpt
 
 
 def result_json(

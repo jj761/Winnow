@@ -66,6 +66,11 @@ Published numbers (the MIND paper's Table 3: NRMS, NAML, LSTUR and others) are q
 - **Comparisons:** paired per-impression differences against the strongest setting-S baseline (highest val nDCG@10), with the same resamples for every model. An interval that excludes 0 is a real difference at the 95% level.
 - **Breakdowns:** everything is reported overall, by seen/new and by category.
 
+## Re-ranker, whole pipeline and cold start (M6)
+- **Re-ranker sweep:** the calibrated ranker's top 50 per impression are re-ranked (duplicate removal, MMR, category cap) for λ ∈ {1.0, 0.9, 0.8, 0.7, 0.6, 0.5}; the rest follow in ranker order. Reported: nDCG@10, ILD@10 and categories in the top 10, plus duplicate removal alone and the cap alone. **Chosen λ:** the highest ILD@10 whose nDCG@10 is within 1% (relative) of λ = 1. Chosen on val, per ranker, before the freeze.
+- **Whole pipeline:** exact top-500 retrieval from the day pool per (user, day) → features at the impression's time for those 500 → calibrated ranker → re-ranker on the top 50 with the chosen λ. Recall@10 and Hit@10 count the impression's clicks, so a click retrieval missed counts as missed. Reported for the top 10 in retrieval order, in ranker order, after duplicate removal alone, after the cap alone, after both at λ = 1, and fully re-ranked.
+- **Cold start:** users with no impression before the evaluated split. Their History field is cut to its newest 0 / 1 / 3 / 5 / 10 clicks / all, and every feature is recomputed from the cut history. Models: popularity-S, content-cosine and the setting-S ranker. Simulated onboarding (empty history only): the 2 most clicked training articles from each of the user's 3 most read categories.
+
 ## Leakage rules (tested)
 - **Popularity-O** counts only events with `time < t`; events at the same timestamp are excluded too. Two tests guard this:
   - the window counts match a brute-force count;
@@ -77,6 +82,7 @@ Published numbers (the MIND paper's Table 3: NRMS, NAML, LSTUR and others) are q
   - the in-memory and Redis backends give bit-identical features.
 - **Normalization:** statistics are computed from the train table only (tested by changing a val table and recomputing).
 - **Category classifier (M3):** cross-fitted, so no article's category feature comes from a model trained on its label. The test refits each fold's model and checks it never saw its fold.
+- **Replay hooks (M6):** featurizing other candidates (`feature_cands`) and virtual users with a cut history (`variants`) reproduce the normal feature tables exactly when given the impression's own candidates and the user's full history (tested on mini-MIND).
 - **Hyperparameters:** chosen on val only. Values chosen on val are written to `config/` before any test run.
 
 ## Freeze protocol
@@ -122,6 +128,21 @@ uv run winnow train ranker -d mind-large --tag main
 uv run winnow train ranker -d mind-large --tag O --set setting=O
 ```
 ```powershell
+uv run winnow eval rankers -d mind-large --split val
+```
+```powershell
+uv run winnow eval rerank -d mind-large --tags O,main
+```
+```powershell
+uv run winnow eval e2e -d mind-large --tag O
+```
+```powershell
+uv run winnow eval cold-start -d mind-large --split val
+```
+```powershell
+uv run winnow export --version v1
+```
+```powershell
 uv run winnow report
 ```
 The classifier must run before the feature builds (category features use its predictions). S writes the train table; O with `--skip-train` can run at the same time.
@@ -142,4 +163,9 @@ The classifier must run before the feature builds (category features use its pre
 | `results/figures/calibration_<dataset>_val_ranker-<tag>.png` | reliability diagram of the calibrated ranker |
 | `models/ranker/<dataset>/<tag>/model.pt` | weights, configs, calibrator, dense column names (never committed) |
 | `data/processed/<dataset>/ranker_cache/` | float16 dense-feature matrices aligned to candidates (row-level, never committed) |
+| `results/metrics/winnow_<dataset>_<split>.json` | ranker S and O over seeds: per-seed metrics, mean ± std, bootstrap CIs, paired differences |
+| `results/metrics/rerank_<dataset>_<split>_<tag>.json`, `results/figures/rerank_*.png` | λ sweep, component costs, chosen λ, Pareto figure |
+| `results/metrics/e2e_<dataset>_<split>_<tag>.json` | retrieval Recall@500, Recall@10 and Hit@10 after each stage |
+| `results/metrics/cold_start_<dataset>_<split>.json`, `results/figures/cold_start_*.png` | nDCG@10 per history length and with simulated onboarding |
+| `models/v1/` | serving bundle: ONNX graphs, calibration, feature spec, classifiers, encoder, metrics, model card (never committed) |
 | `docs/RESULTS.md` | generated summary |

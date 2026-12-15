@@ -121,6 +121,29 @@ Retrieval hands over a few hundred articles; the ranker decides their order. It 
 - The cross network (DCN) makes no measurable difference at either size. It stays because it is cheap, but it is not where the gains come from.
 - Fresh features help a lot. With features updated as clicks happen (setting O, which is how the live app runs), the same model scores higher (MIND-large 0.462 against 0.435; MIND-small 0.445 against 0.412).
 
+## M6 — The last step, the whole pipeline, and freezing the results
+**Making the top 10 a good page, not just ten good guesses.** The ranker scores each article on its own, so its top 10 can be five versions of one story or all sport. The *re-ranker* fixes the page in three steps:
+- **Duplicate removal:** articles whose text is almost identical (cosine above 0.92) to a higher-scored one are dropped.
+- **MMR** (maximal marginal relevance): the page is built one slot at a time, each time taking the article with the best mix of "likely to be clicked" and "different from what is already on the page". The dial between the two is λ: 1 means score only, lower means more variety.
+- **A category cap:** at most 3 articles of one category in each 10, applied while the page is built.
+
+Live, two slots (4th and 9th) also try fresh articles that have had few views, so new stories get a chance to show whether readers like them.
+
+**Choosing λ.** The cap and duplicate removal are fixed rules. λ is tuned on the validation day: the most varied setting that loses less than 1% of nDCG@10 compared with no MMR. That gives λ = 0.6 for the live ranker. On MIND's own impression lists, duplicate removal costs nothing, the cap costs about 1.5% and MMR another 0.9%, while the pages get more varied (6.1 categories in the top 10 instead of 5.5).
+
+**The whole pipeline, offline.** Each piece was tested on its own until now. The end-to-end evaluation runs them in a chain, as the live service will: retrieval picks 500 articles from that day's pool (every article shown to anyone that day), features are computed for those 500 at the moment of the impression, the ranker orders them and the re-ranker builds the top 10. A click counts only if it survives every step. On MIND-small the ranker lifts Recall@10 from 2.3% (retrieval's order) to 3.7%. One lesson: on retrieved articles the category cap costs much more (about 16%) than on MIND's own lists, because MSN's lists were already varied while retrieval can return many stories of one kind. Whether that trade is worth it is a question for the live experiment.
+
+**New users.** Users who appear for the first time on the validation day carry only their reading history. Cutting that history shows how fast Winnow learns a person (MIND-large, nDCG@10):
+- with no history at all it scores 0.337, already above popularity (0.309), because it still knows what is fresh and trending;
+- one click lifts it to 0.360, three to 0.390, ten to 0.420, the full history to 0.427;
+- a simulated sign-up (popular articles from the user's three favourite topics) gives 0.357, about as good as one real click.
+
+**Seeds and honest error bars.** Every Winnow model was trained three times with different random seeds. Tables show the average and how much it moves between runs, plus a 95% interval from resampling users, which says how much the number would move with different users.
+
+**Freezing.** Everything above was tuned on the validation day. The code is then tagged `offline-freeze-1` and every reported configuration is run once on the test day, which no decision ever looked at. The test-split guard refuses test runs on any commit without that tag.
+
+**The package the live service loads.** `winnow export` writes `models/v1`: the retrieval and ranking networks in ONNX (a portable format that runs fast without PyTorch), the probability correction, the feature recipe, the topic classifiers, the text-encoder version, the metrics and a model card. Every network is checked against PyTorch on random inputs, and the largest difference is 0.0000033.
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

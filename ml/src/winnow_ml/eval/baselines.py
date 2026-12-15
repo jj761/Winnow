@@ -18,6 +18,7 @@ for later paired comparisons.
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -187,7 +188,13 @@ def run_baselines(
         np.savez_compressed(arrays_dir / f"{model}.npz", **saved)
         results[model] = {"setting": SETTING[model], "seeds": runs, "summary": _summarize(runs)}
 
-    _add_intervals(results, per_imp, sd.user_idx, n_boot)
+    best = None
+    if split != "val":  # the strongest baseline is chosen on val, never on test
+        val_path = results_dir / "metrics" / f"baselines_{dataset}_val.json"
+        if val_path.exists():
+            val_models = json.loads(val_path.read_text(encoding="utf-8"))["models"]
+            best = next((m for m, v in val_models.items() if v.get("is_best_setting_s")), None)
+    _add_intervals(results, per_imp, sd.user_idx, n_boot, best)
     out = {
         "dataset": dataset,
         "split": split,
@@ -219,11 +226,16 @@ def _add_intervals(
     per_imp: dict[str, dict[str, FloatArray]],
     users: np.ndarray,
     n_boot: int,
+    best: str | None = None,
 ) -> None:
+    """Intervals and paired differences against ``best`` (default: the highest nDCG@10 here)."""
     s_models = [m for m in per_imp if SETTING[m] == "S"]
-    best = (
-        max(s_models, key=lambda m: float(np.nanmean(per_imp[m]["ndcg@10"]))) if s_models else None
-    )
+    if best is None or best not in s_models:
+        best = (
+            max(s_models, key=lambda m: float(np.nanmean(per_imp[m]["ndcg@10"])))
+            if s_models
+            else None
+        )
     arrays: dict[str, FloatArray] = {}
     for m, a in per_imp.items():
         for metric in METRIC_NAMES:
