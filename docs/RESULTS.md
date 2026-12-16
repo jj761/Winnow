@@ -81,6 +81,79 @@ BPR-MF: 14,077,304 training pairs (2,712,612 from impressions), 94,317 known art
 
 popularity-O prior strength κ chosen on val by nDCG@10 (0.1: 0.3628, 0.3: 0.3628, 1: 0.3628, 3: 0.3628, 10: 0.3626, 30: 0.3621, 100: 0.3609, 1000: 0.3553).
 
+### mind-large, test
+
+376,471 impressions, 255,990 users, 14,085,557 candidates. Mean ± std over seeds where a model has seeds (0, 1, 2); 95% intervals are cluster bootstrap over users (2,000 resamples).
+
+**Setting S** (History field and training period only):
+
+| Model | AUC | MRR | nDCG@5 | nDCG@10 | nDCG@10 95% CI | Δ nDCG@10 vs content-cosine [95% CI] |
+|---|---|---|---|---|---|---|
+| random | 0.5002 ± 0.0002 | 0.2189 ± 0.0002 | 0.2236 ± 0.0003 | 0.2865 ± 0.0001 | [0.2856, 0.2874] | -0.1074 [-0.1083, -0.1065] |
+| popularity-S | 0.5385 | 0.2337 | 0.2453 | 0.3079 | [0.3069, 0.3089] | -0.0861 [-0.0871, -0.0850] |
+| BPR-MF | 0.5433 ± 0.0080 | 0.2371 ± 0.0023 | 0.2461 ± 0.0026 | 0.3143 ± 0.0018 | [0.3133, 0.3153] | -0.0796 [-0.0807, -0.0785] |
+| content-cosine | 0.6326 | 0.3060 | 0.3341 | 0.3939 | [0.3928, 0.3950] | best |
+
+**Setting O** (also as-of events of the evaluated period strictly before each impression; not comparable with setting S or published numbers):
+
+| Model | AUC | MRR | nDCG@5 | nDCG@10 | nDCG@10 95% CI |
+|---|---|---|---|---|---|
+| popularity-O (κ = 0.3) | 0.6531 | 0.3131 | 0.3421 | 0.4041 | [0.4030, 0.4052] |
+
+**Seen vs new candidates** (seen: 346,140 impressions; new: 35,871; compare models within a column group, not seen with new):
+
+| Model | Setting | seen AUC | seen nDCG@10 | new AUC | new nDCG@10 |
+|---|---|---|---|---|---|
+| random | S | 0.5001 ± 0.0001 | 0.2851 ± 0.0001 | 0.4980 ± 0.0022 | 0.6468 ± 0.0010 |
+| popularity-S | S | 0.5435 | 0.3075 | 0.5000 | 0.6483 |
+| popularity-O | O | 0.6551 | 0.4053 | 0.6617 | 0.7338 |
+| content-cosine | S | 0.6339 | 0.3944 | 0.6290 | 0.7181 |
+| BPR-MF | S | 0.5521 ± 0.0093 | 0.3162 ± 0.0020 | 0.5000 ± 0.0000 | 0.6483 ± 0.0000 |
+
+**Retrieval Recall@K** of clicked articles: against the day pool (6,997 articles) and the corpus known by that day (104,151 articles). popularity-O changes within the day and is not evaluated here.
+
+| Model | pool R@10 | pool R@50 | pool R@100 | pool R@200 | pool R@500 | corpus R@100 | corpus R@500 |
+|---|---|---|---|---|---|---|---|
+| random | 0.0015 ± 0.0000 | 0.0071 ± 0.0001 | 0.0142 ± 0.0001 | 0.0285 ± 0.0001 | 0.0714 ± 0.0003 | 0.0010 ± 0.0000 | 0.0048 ± 0.0000 |
+| popularity-S | 0.0020 | 0.0085 | 0.0205 | 0.0744 | 0.1173 | 0.0089 | 0.0808 |
+| content-cosine | 0.0131 | 0.0479 | 0.0846 | 0.1439 | 0.2746 | 0.0135 | 0.0471 |
+| BPR-MF | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0015 ± 0.0001 | 0.0091 ± 0.0002 | 0.0454 ± 0.0030 | 0.0000 ± 0.0000 | 0.0004 ± 0.0000 |
+
+**Top-10 diversity and calibration** (ECE only for scores that are click probabilities):
+
+| Model | ILD@10 | categories in top 10 | ECE (15 bins) |
+|---|---|---|---|
+| random | 0.9389 ± 0.0000 | 5.90 ± 0.00 | n/a |
+| popularity-S | 0.9256 | 6.04 | n/a |
+| popularity-O | 0.9235 | 5.38 | 0.0050 |
+| content-cosine | 0.8858 | 5.26 | n/a |
+| BPR-MF | 0.9300 ± 0.0007 | 5.82 ± 0.05 | n/a |
+
+Reliability diagram (popularity-O): `results/figures/calibration_mind-large_test_popularity-o.png`
+
+<details><summary>nDCG@10 by candidate category (seed 0)</summary>
+
+| Category | impressions | random | popularity-S | popularity-O | content-cosine | BPR-MF |
+|---|---|---|---|---|---|---|
+| autos | 9,931 | 0.6385 | 0.6174 | 0.7195 | 0.6412 | 0.6006 |
+| entertainment | 11,225 | 0.6725 | 0.7048 | 0.7250 | 0.7151 | 0.6615 |
+| finance | 16,387 | 0.5774 | 0.5768 | 0.6719 | 0.6460 | 0.5951 |
+| foodanddrink | 25,549 | 0.6273 | 0.6995 | 0.7316 | 0.6964 | 0.7129 |
+| health | 17,369 | 0.5844 | 0.6226 | 0.6721 | 0.6434 | 0.6691 |
+| lifestyle | 69,053 | 0.5913 | 0.5985 | 0.6548 | 0.6751 | 0.5808 |
+| movies | 11,652 | 0.6983 | 0.6694 | 0.7969 | 0.7528 | 0.6725 |
+| music | 7,986 | 0.7388 | 0.7421 | 0.7890 | 0.7680 | 0.7459 |
+| news | 91,943 | 0.4642 | 0.5056 | 0.6222 | 0.5574 | 0.5244 |
+| sports | 108,761 | 0.6202 | 0.6364 | 0.7291 | 0.6517 | 0.6261 |
+| travel | 9,237 | 0.5972 | 0.6763 | 0.7059 | 0.6059 | 0.6810 |
+| tv | 20,840 | 0.6981 | 0.6790 | 0.7518 | 0.7426 | 0.7046 |
+| video | 10,924 | 0.6406 | 0.6636 | 0.7504 | 0.6931 | 0.7042 |
+| weather | 2,263 | 0.7621 | 0.7887 | 0.8371 | 0.7440 | 0.7744 |
+
+</details>
+
+BPR-MF: 15,125,938 training pairs (3,383,656 from impressions), 98,509 known articles, dim 64, lr 0.005, L2 0.1, impression negatives; best epoch by seed: 0: 1, 1: 1, 2: 1.
+
 ### mind-small, val
 
 30,270 impressions, 20,179 users, 1,222,429 candidates. Mean ± std over seeds where a model has seeds (0, 1, 2); 95% intervals are cluster bootstrap over users (2,000 resamples).
@@ -206,9 +279,13 @@ mind-large, val:
 | content-cosine (baseline, S) |  |  | 0.6351 | 0.2945 | 0.3752 | 0.3784 | 0.6248 |  |
 | BPR-MF (baseline, S) |  |  | 0.5132 ± 0.0024 | 0.2056 ± 0.0019 | 0.2707 ± 0.0012 | 0.2759 ± 0.0014 | 0.5428 ± 0.0000 |  |
 | **ranker `main`** (S) | default | 4 | 0.7073 | 0.3423 | **0.4347** | 0.4409 | 0.6540 | 0.1399 → 0.0007 (platt) |
+| **ranker `main_s1`** (S) | seed=1 | 2 | 0.7111 | 0.3440 | **0.4364** | 0.4425 | 0.6594 | 0.1511 → 0.0007 (platt) |
+| **ranker `main_s2`** (S) | seed=2 | 3 | 0.7081 | 0.3409 | **0.4344** | 0.4401 | 0.6539 | 0.1405 → 0.0008 (platt) |
 | **ranker `no_att`** (S) | attention=False | 2 | 0.7022 | 0.3357 | **0.4273** | 0.4330 | 0.6454 | 0.1401 → 0.0011 (platt) |
 | **ranker `no_dcn`** (S) | dcn=False | 2 | 0.7063 | 0.3400 | **0.4318** | 0.4367 | 0.6591 | 0.1459 → 0.0008 (platt) |
 | **ranker `O`** (O) | setting=O | 1 | 0.7403 | 0.3646 | **0.4617** | 0.4666 | 0.6867 | 0.1300 → 0.0006 (platt) |
+| **ranker `O_s1`** (O) | setting=O, seed=1 | 2 | 0.7419 | 0.3666 | **0.4638** | 0.4684 | 0.6886 | 0.1371 → 0.0005 (platt) |
+| **ranker `O_s2`** (O) | setting=O, seed=2 | 2 | 0.7391 | 0.3646 | **0.4620** | 0.4667 | 0.6870 | 0.1335 → 0.0005 (platt) |
 
 mind-small, val:
 
@@ -226,9 +303,59 @@ mind-small, val:
 | **ranker `no_dense`** (S) | dense=False | 2 | 0.6463 | 0.2896 | **0.3710** | 0.3794 | 0.5614 | 0.1366 → 0.0006 (platt) |
 | **ranker `O`** (O) | setting=O | 4 | 0.7260 | 0.3510 | **0.4448** | 0.4599 | 0.6208 | 0.1319 → 0.0007 (platt) |
 
+## Winnow ranker over seeds
+
+Mean ± std over seeds 0-2; 95% intervals from a cluster bootstrap over users (2,000 resamples) of the per-impression metric averaged over seeds; paired differences per impression against the strongest setting-S baseline (and, for setting O, against popularity-O).
+
+### mind-large, val
+
+| Model | seeds | nDCG@10 (mean ± std) | nDCG@10 95% CI | AUC | MRR | new nDCG@10 | ECE | paired difference in nDCG@10 (95% CI) |
+|---|---|---|---|---|---|---|---|---|
+| ranker (S) | 3 | 0.4352 ± 0.0011 | 0.4352 [0.4341, 0.4362] | 0.7088 ± 0.0020 | 0.3424 ± 0.0016 | 0.6557 ± 0.0031 | 0.0007 ± 0.0001 | vs content-cosine: 0.0599 [0.0591, 0.0607] |
+| ranker (O) | 3 | 0.4625 ± 0.0012 | 0.4625 [0.4614, 0.4635] | 0.7404 ± 0.0014 | 0.3653 ± 0.0012 | 0.6875 ± 0.0010 | 0.0005 ± 0.0000 | vs popularity-O: 0.0997 [0.0989, 0.1006]; vs content-cosine: 0.0873 [0.0865, 0.0881] |
+
+### mind-large, test
+
+| Model | seeds | nDCG@10 (mean ± std) | nDCG@10 95% CI | AUC | MRR | new nDCG@10 | ECE | paired difference in nDCG@10 (95% CI) |
+|---|---|---|---|---|---|---|---|---|
+| ranker (S) | 3 | 0.4538 ± 0.0035 | 0.4538 [0.4527, 0.4548] | 0.7084 ± 0.0038 | 0.3532 ± 0.0034 | 0.7572 ± 0.0014 | 0.0034 ± 0.0002 | vs content-cosine: 0.0598 [0.0590, 0.0607] |
+| ranker (O) | 3 | 0.4763 ± 0.0002 | 0.4763 [0.4751, 0.4774] | 0.7321 ± 0.0006 | 0.3723 ± 0.0003 | 0.7797 ± 0.0016 | 0.0050 ± 0.0002 | vs popularity-O: 0.0722 [0.0711, 0.0732]; vs content-cosine: 0.0823 [0.0815, 0.0832] |
+
 ## Re-ranker
 
 The ranker's top 50 per impression go through duplicate removal (text cosine > 0.92), MMR and a cap of 3 per category in each block of 10. λ is chosen on val: the highest ILD@10 within 1% (relative) of the nDCG@10 at λ = 1, i.e. without MMR.
+
+### mind-large, test, ranker `main`
+
+| Order | nDCG@10 | ILD@10 | categories in top 10 | nDCG@10 vs λ = 1 |
+|---|---|---|---|---|
+| ranker only | 0.4498 | 0.9111 | 5.26 |  |
+| duplicate removal only | 0.4498 | 0.9111 | 5.26 |  |
+| category cap only | 0.4430 | 0.9204 | 5.67 |  |
+| re-ranked, λ = 1 | 0.4430 | 0.9204 | 5.67 | +0.00% |
+| re-ranked, λ = 0.9 | 0.4427 | 0.9225 | 5.71 | -0.06% |
+| re-ranked, λ = 0.8 | 0.4421 | 0.9250 | 5.75 | -0.19% |
+| re-ranked, λ = 0.7 **(chosen)** | 0.4413 | 0.9282 | 5.80 | -0.38% |
+| re-ranked, λ = 0.6 | 0.4395 | 0.9321 | 5.86 | -0.79% |
+| re-ranked, λ = 0.5 | 0.4359 | 0.9372 | 5.93 | -1.60% |
+
+Pareto figure: `results/figures/rerank_mind-large_test_main.png`.
+
+### mind-large, test, ranker `O`
+
+| Order | nDCG@10 | ILD@10 | categories in top 10 | nDCG@10 vs λ = 1 |
+|---|---|---|---|---|
+| ranker only | 0.4761 | 0.9156 | 5.24 |  |
+| duplicate removal only | 0.4761 | 0.9156 | 5.24 |  |
+| category cap only | 0.4702 | 0.9223 | 5.62 |  |
+| re-ranked, λ = 1 | 0.4702 | 0.9223 | 5.62 | +0.00% |
+| re-ranked, λ = 0.9 | 0.4699 | 0.9244 | 5.66 | -0.06% |
+| re-ranked, λ = 0.8 | 0.4693 | 0.9269 | 5.69 | -0.20% |
+| re-ranked, λ = 0.7 | 0.4679 | 0.9300 | 5.73 | -0.49% |
+| re-ranked, λ = 0.6 **(chosen)** | 0.4657 | 0.9339 | 5.78 | -0.95% |
+| re-ranked, λ = 0.5 | 0.4618 | 0.9388 | 5.84 | -1.79% |
+
+Pareto figure: `results/figures/rerank_mind-large_test_O.png`.
 
 ### mind-large, val, ranker `main`
 
@@ -298,6 +425,19 @@ Pareto figure: `results/figures/rerank_mind-small_val_O.png`.
 
 Retrieval of the top 500 of the day pool by the two-tower model, the ranker over those 500 with features computed at each impression's time, then the re-ranker. Recall@10 in retrieval order equals the two-tower's day-pool Recall@10.
 
+### mind-large, test, ranker `O` (setting O), λ = 0.6
+
+Retrieval keeps 21.2% of clicks in its top 500 (376,471 impressions with a click).
+
+| Top 10 taken from | Recall@10 | Hit@10 |
+|---|---|---|
+| retrieval order | 0.0086 | 0.0131 |
+| ranked | 0.0390 | 0.0548 |
+| ranked, duplicates removed | 0.0391 | 0.0548 |
+| ranked, category cap | 0.0364 | 0.0517 |
+| both, λ = 1 (no MMR) | 0.0365 | 0.0518 |
+| re-ranked (chosen λ) | 0.0340 | 0.0483 |
+
 ### mind-small, val, ranker `main` (setting S), λ = 0.6
 
 Retrieval keeps 25.1% of clicks in its top 500 (30,270 impressions with a click).
@@ -314,6 +454,16 @@ Retrieval keeps 25.1% of clicks in its top 500 (30,270 impressions with a click)
 ## Cold start
 
 nDCG@10 with each user's history cut to its newest 0 / 1 / 3 / 5 / 10 clicks / all, for users with no impression before the split (their state comes only from that history). *onboarding*: an empty history replaced by the 2 most clicked training articles from each of the user's 3 most read categories.
+
+### mind-large, test: 39,212 users first seen in this split (48,610 impressions)
+
+| Model | 0 | 1 | 3 | 5 | 10 | all | onboarding |
+|---|---|---|---|---|---|---|---|
+| popularity-S | 0.3073 | 0.3073 | 0.3073 | 0.3073 | 0.3073 | 0.3073 | 0.3073 |
+| content-cosine | 0.3075 | 0.3552 | 0.3800 | 0.3897 | 0.3982 | 0.4012 | 0.3493 |
+| winnow | 0.3780 | 0.4004 | 0.4227 | 0.4339 | 0.4433 | 0.4477 | 0.3922 |
+
+Figure: `results/figures/cold_start_mind-large_test.png`.
 
 ### mind-large, val: 56,352 users first seen in this split (70,635 impressions)
 

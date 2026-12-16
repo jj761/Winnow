@@ -1,0 +1,132 @@
+{
+  "dataset": "mind-large",
+  "tag": "O_s1",
+  "setting": "O",
+  "two_tower": "no_logq_s1",
+  "train_config": {
+    "setting": "O",
+    "negatives": 4,
+    "batch": 512,
+    "lr": 0.001,
+    "tower_lr_mult": 0.1,
+    "weight_decay": 1e-05,
+    "epochs": 4,
+    "patience": 1,
+    "bce_weight": 0.5,
+    "seed": 1,
+    "threads": 6,
+    "freeze_towers": false,
+    "attention": true,
+    "dcn": true,
+    "dense": true
+  },
+  "ranker_config": {
+    "n_dense": 20,
+    "n_cat": 15,
+    "n_sub": 61,
+    "cat_dim": 16,
+    "sub_dim": 32,
+    "att_dim": 64,
+    "att_hidden": 32,
+    "cross_layers": 3,
+    "mlp": [
+      512,
+      256,
+      128
+    ],
+    "dropout": 0.1,
+    "attention": true,
+    "dcn": true,
+    "dense": true
+  },
+  "dense_names": [
+    "user_hist_len",
+    "user_is_pseudo",
+    "user_sess_clicks_30m",
+    "user_aff_cat",
+    "user_aff_subcat",
+    "user_fatigue_cat_24h",
+    "art_age_hours",
+    "art_ctr_1h",
+    "art_ctr_6h",
+    "art_ctr_24h",
+    "art_pop_pct_24h",
+    "art_title_len",
+    "pair_hist_cos_max",
+    "pair_hist_cos_mean",
+    "pair_top_cat",
+    "user_aff_cat_missing",
+    "user_aff_subcat_missing",
+    "art_pop_pct_24h_missing",
+    "pair_hist_cos_max_missing",
+    "pair_hist_cos_mean_missing"
+  ],
+  "n_groups": 2712612,
+  "n_parameters": 1297185,
+  "best_epoch": 2,
+  "epochs": [
+    {
+      "epoch": 1,
+      "loss": 1.3948235977908578,
+      "listwise": 1.1790799677405723,
+      "bce": 0.4314872604042747,
+      "val_ndcg@10": 0.46201739771772526,
+      "train_seconds": 11048.4,
+      "eval_seconds": 5246.5
+    },
+    {
+      "epoch": 2,
+      "loss": 1.3710126019711988,
+      "listwise": 1.1580554321028642,
+      "bce": 0.425914339089893,
+      "val_ndcg@10": 0.46382451593055457,
+      "train_seconds": 6490.3,
+      "eval_seconds": 3123.7
+    },
+    {
+      "epoch": 3,
+      "loss": 1.3605001901180975,
+      "listwise": 1.1486670164302466,
+      "bce": 0.42366634782563295,
+      "val_ndcg@10": 0.46301452851521635,
+      "train_seconds": 7570.0,
+      "eval_seconds": 1738.5
+    }
+  ],
+  "val": {
+    "ranking": {
+      "auc": 0.7418717418166707,
+      "mrr": 0.36663994822337564,
+      "ndcg@5": 0.4042041474732883,
+      "ndcg@10": 0.46382451593055457,
+      "n_impressions": 431517.0,
+      "n_auc_undefined": 0.0,
+      "seen/auc": 0.7434914121032705,
+      "seen/mrr": 0.37062813660438276,
+      "seen/ndcg@5": 0.40851595674834285,
+      "seen/ndcg@10": 0.46842700763286343,
+      "seen/n_impressions": 404948.0,
+      "seen/n_auc_undefined": 0.0,
+      "new/auc": 0.702710428084969,
+      "new/mrr": 0.593195726811859,
+      "new/ndcg@5": 0.6554240129879156,
+      "new/ndcg@10": 0.6886263900080751,
+      "new/n_impressions": 34922.0,
+      "new/n_auc_undefined": 0.0
+    },
+    "calibration": {
+      "calibrator": {
+        "kind": "platt",
+        "a": 0.9700385606545991,
+        "b": -1.8745658739142834
+      },
+      "click_rate": 0.038565512187109664,
+      "ece_uncalibrated": 0.13713710309238525,
+      "ece_temperature": 0.04941652797930518,
+      "ece_platt": 0.0005133043277207707,
+      "ece_calibrated": 0.0005133043277207707,
+      "ece_cross_fitted": 0.0005109887713054309
+    }
+  },
+  "seconds": 37591.0
+}
