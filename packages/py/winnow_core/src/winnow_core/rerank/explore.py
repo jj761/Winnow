@@ -42,15 +42,49 @@ def thompson_pick(
     rng: np.random.Generator,
     mc_draws: int = MC_DRAWS,
 ) -> tuple[int, float]:
-    """(index of the chosen article, estimated probability that it is chosen)."""
+    """(index of the chosen article, estimated probability that it is chosen).
+
+    The estimate counts the real draw as one of ``mc_draws + 1`` samples, so it is never 0
+    for the article that was actually chosen (a logged propensity of 0 would make
+    inverse-propensity weights undefined)."""
     if len(a) == 0:
         raise ValueError("no fresh articles to explore")
     draw: NDArray[np.float64] = rng.beta(a, b)
     pick = int(np.argmax(draw))
     sims: NDArray[np.float64] = rng.beta(a[:, None], b[:, None], size=(len(a), mc_draws))
     winners: NDArray[np.intp] = np.argmax(sims, axis=0)
-    prob = int(np.count_nonzero(winners == pick)) / mc_draws
+    prob = (int(np.count_nonzero(winners == pick)) + 1) / (mc_draws + 1)
     return pick, prob
+
+
+def thompson_picks(
+    a: NDArray[np.float64],
+    b: NDArray[np.float64],
+    k: int,
+    rng: np.random.Generator,
+    mc_draws: int = MC_DRAWS,
+) -> list[tuple[int, float]]:
+    """Up to ``k`` successive Thompson picks without replacement, with one Beta draw matrix
+    for all of them: column ``j`` is the real draw for pick ``j``, and every column is one
+    Monte-Carlo sample for the probabilities. Each probability is that of the chosen article
+    winning among the articles still available, estimated as in :func:`thompson_pick` (the
+    real draw counts as a sample, so it is never 0)."""
+    n = len(a)
+    if n == 0:
+        raise ValueError("no fresh articles to explore")
+    k = min(k, n)
+    draws: NDArray[np.float64] = rng.beta(a[:, None], b[:, None], size=(n, k + mc_draws))
+    available = np.ones(n, dtype=bool)
+    out: list[tuple[int, float]] = []
+    for j in range(k):
+        masked = np.where(available[:, None], draws, -np.inf)
+        pick = int(np.argmax(masked[:, j]))
+        sims = masked[:, k:]
+        winners: NDArray[np.intp] = np.argmax(sims, axis=0)
+        prob = (int(np.count_nonzero(winners == pick)) + 1) / (mc_draws + 1)
+        out.append((pick, prob))
+        available[pick] = False
+    return out
 
 
 def fill_explore_slots(

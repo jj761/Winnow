@@ -1,0 +1,12 @@
+# Build context for the service images: only what they need.
+**
+!pyproject.toml
+!uv.lock
+!packages/py/winnow_core
+!services/recsvc
+!services/featurizer
+!ml/pyproject.toml
+!services/ingest/pyproject.toml
+!config
+**/__pycache__
+**/tests

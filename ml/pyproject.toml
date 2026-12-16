@@ -5,6 +5,7 @@ description = "Winnow offline ML: data pipeline, models, training, evaluation, e
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "winnow-core",
+  "winnow-recsvc",
   "torch>=2.5",
   "sentence-transformers>=3.3",
   "numpy>=2.1",

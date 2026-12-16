@@ -26,6 +26,7 @@ defaults), the category classifiers, ``text_encoder.json``, ``metrics.json`` and
 
 from __future__ import annotations
 
+import copy
 import json
 import shutil
 from collections.abc import Callable
@@ -37,7 +38,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from winnow_ml.models.ranker import Ranker
+from winnow_ml.models.ranker import FactoredTargetAttention, Ranker, TargetAttention
 from winnow_ml.models.towers import ItemTower, UserTower
 
 OPSET = 17
@@ -81,6 +82,10 @@ class UserTowerExport(nn.Module):
 class RankerExport(nn.Module):
     def __init__(self, ranker: Ranker) -> None:
         super().__init__()
+        att = ranker.att
+        if isinstance(att, TargetAttention):  # same function, cheaper graph
+            ranker = copy.deepcopy(ranker)
+            ranker.att = FactoredTargetAttention(att)
         self.ranker = ranker
         self.user = UserTowerExport(ranker.towers.user)
 

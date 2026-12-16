@@ -1,0 +1,22 @@
+# Live serving (recsvc). Candidate counts are the latency lever: lower `ann` first if the
+# p99 budget is missed, and record the recall cost.
+model_version: v1
+rerank_ranker: O # which entry of config/rerank.yaml `lambda.mind-large` applies
+candidates:
+  ann: 400
+  fresh: 50
+  trending: 50
+active_hours: 72 # articles older than this leave the index
+catalog_days: 30 # articles kept in memory so older histories still resolve
+hnsw:
+  m: 32
+  ef_construction: 200
+  ef_search: 600 # chosen in the M4 benchmark (Recall@500 >= 0.95)
+explore: true # Thompson sampling in positions 4 and 9 of each block of 10
+feature_log_rate: 0.05 # share of served items whose raw features are returned for logging
+trending_refresh_seconds: 60
+counter_cache_seconds: 5 # article/category counters are read from a copy this fresh
+index_rebuild_hours: 6
+onnx_threads: 1 # per worker process; scale with RECSVC_WORKERS instead
+concurrency: 2 # requests in flight per worker process
+explain_ttl_hours: 24

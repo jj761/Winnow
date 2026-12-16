@@ -36,6 +36,7 @@ import polars as pl
 import torch
 from numpy.typing import NDArray
 
+from winnow_core.features.model_inputs import dense_block
 from winnow_core.features.spec import STATE_FEATURE_NAMES
 from winnow_ml.eval.calibration import ece
 from winnow_ml.eval.data import (
@@ -47,7 +48,7 @@ from winnow_ml.eval.data import (
     seen_mask,
 )
 from winnow_ml.eval.ranking import evaluate_ranking
-from winnow_ml.features.build import _transform, features_dir, split_dir
+from winnow_ml.features.build import features_dir, split_dir
 from winnow_ml.models.calibration import Calibrator, fit_best, fit_platt, fit_temperature
 from winnow_ml.models.ranker import (
     Ranker,
@@ -110,26 +111,6 @@ def dense_names(processed: Path) -> list[str]:
     norm = json.loads((features_dir(processed) / "norm.json").read_text(encoding="utf-8"))
     missing = [f"{n}_missing" for n in STATE_FEATURE_NAMES if float(norm[n]["nan_rate"]) > 0]
     return [*STATE_FEATURE_NAMES, *missing]
-
-
-def dense_block(
-    raw: NDArray[np.float64], norm: dict[str, Any], names: list[str]
-) -> NDArray[np.float32]:
-    """Model inputs from raw state features (columns in ``STATE_FEATURE_NAMES`` order, NaN =
-    missing): standardized values (missing -> the feature's default), then the indicators."""
-    col = {n: j for j, n in enumerate(names)}
-    block = np.zeros((len(raw), len(names)), dtype=np.float32)
-    for k, name in enumerate(STATE_FEATURE_NAMES):
-        st = norm[name]
-        x = raw[:, k]
-        miss = np.isnan(x)
-        x = np.where(miss, float(st["default"]), x)
-        block[:, col[name]] = (_transform(x, str(st["transform"])) - float(st["mean"])) / float(
-            st["std"]
-        )
-        if f"{name}_missing" in col:
-            block[:, col[f"{name}_missing"]] = miss
-    return block
 
 
 def _cache_key(processed: Path, d: Path) -> str:

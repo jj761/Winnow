@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "pnpm -r test",
     "doctor": "node scripts/doctor.mjs",
-    "dev": "pnpm -r --parallel dev"
+    "dev": "pnpm -r --parallel dev",
+    "db:migrate": "pnpm --filter @winnow/api db:migrate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

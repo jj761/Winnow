@@ -1,0 +1,322 @@
+{
+  "dense_inputs": [
+    "user_hist_len",
+    "user_is_pseudo",
+    "user_sess_clicks_30m",
+    "user_aff_cat",
+    "user_aff_subcat",
+    "user_fatigue_cat_24h",
+    "art_age_hours",
+    "art_ctr_1h",
+    "art_ctr_6h",
+    "art_ctr_24h",
+    "art_pop_pct_24h",
+    "art_title_len",
+    "pair_hist_cos_max",
+    "pair_hist_cos_mean",
+    "pair_top_cat",
+    "user_aff_cat_missing",
+    "user_aff_subcat_missing",
+    "art_pop_pct_24h_missing",
+    "pair_hist_cos_max_missing",
+    "pair_hist_cos_mean_missing"
+  ],
+  "normalization": {
+    "user_hist_len": {
+      "transform": "log1p",
+      "mean": 3.032942224371018,
+      "std": 0.8023306250523504,
+      "default": 0.0,
+      "nan_rate": 0.0
+    },
+    "user_is_pseudo": {
+      "transform": "none",
+      "mean": 0.0,
+      "std": 1.0,
+      "default": 0.0,
+      "nan_rate": 0.0
+    },
+    "user_sess_clicks_30m": {
+      "transform": "log1p",
+      "mean": 0.03318728548334889,
+      "std": 0.2066928312168891,
+      "default": 0.0,
+      "nan_rate": 0.0
+    },
+    "user_aff_cat": {
+      "transform": "none",
+      "mean": 0.09336413773315472,
+      "std": 0.14773045944362906,
+      "default": 0.0,
+      "nan_rate": 0.01772904664560493
+    },
+    "user_aff_subcat": {
+      "transform": "none",
+      "mean": 0.05042779829848709,
+      "std": 0.08480686755974305,
+      "default": 0.0,
+      "nan_rate": 0.01772904664560493
+    },
+    "user_fatigue_cat_24h": {
+      "transform": "log1p",
+      "mean": 0.5560589203362007,
+      "std": 0.6645493477384433,
+      "default": 0.0,
+      "nan_rate": 0.0
+    },
+    "art_age_hours": {
+      "transform": "log1p",
+      "mean": 3.0241742754573018,
+      "std": 0.9973284825295962,
+      "default": 0.0,
+      "nan_rate": 0.0
+    },
+    "art_ctr_1h": {
+      "transform": "none",
+      "mean": 0.12879650077288093,
+      "std": 0.14012100884101084,
+      "default": 0.04,
+      "nan_rate": 0.0
+    },
+    "art_ctr_6h": {
+      "transform": "none",
+      "mean": 0.13366354853179183,
+      "std": 0.11760052197652275,
+      "default": 0.04,
+      "nan_rate": 0.0
+    },
+    "art_ctr_24h": {
+      "transform": "none",
+      "mean": 0.13463344234891242,
+      "std": 0.0843577345733096,
+      "default": 0.04,
+      "nan_rate": 0.0
+    },
+    "art_pop_pct_24h": {
+      "transform": "none",
+      "mean": 0.6009513120074134,
+      "std": 0.2906569220839644,
+      "default": 0.5,
+      "nan_rate": 0.00022300687604537295
+    },
+    "art_title_len": {
+      "transform": "none",
+      "mean": 6.631072291395651,
+      "std": 1.00131902535447,
+      "default": 0.0,
+      "nan_rate": 0.0
+    },
+    "pair_hist_cos_max": {
+      "transform": "none",
+      "mean": 0.48200576583570515,
+      "std": 0.3371310602725658,
+      "default": 0.0,
+      "nan_rate": 0.01772904664560493
+    },
+    "pair_hist_cos_mean": {
+      "transform": "none",
+      "mean": 0.06555806317489751,
+      "std": 0.11155119106705169,
+      "default": 0.0,
+      "nan_rate": 0.01772904664560493
+    },
+    "pair_top_cat": {
+      "transform": "none",
+      "mean": 0.10295484110760082,
+      "std": 0.3038998877921963,
+      "default": 0.0,
+      "nan_rate": 0.0
+    }
+  },
+  "features": {
+    "features": [
+      {
+        "name": "user_hist_len",
+        "group": "user",
+        "description": "real clicks known for the user",
+        "default": 0.0,
+        "transform": "log1p",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "user_is_pseudo",
+        "group": "user",
+        "description": "history is onboarding pseudo-history (0/1)",
+        "default": 0.0,
+        "transform": "none",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "user_sess_clicks_30m",
+        "group": "user",
+        "description": "user's clicks in the last 30 min",
+        "default": 0.0,
+        "transform": "log1p",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "user_aff_cat",
+        "group": "user",
+        "description": "decayed share of the user's clicks in the candidate's category (half-life 7 days)",
+        "default": 0.0,
+        "transform": "none",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "user_aff_subcat",
+        "group": "user",
+        "description": "decayed share of the user's clicks in the candidate's subcategory",
+        "default": 0.0,
+        "transform": "none",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "user_fatigue_cat_24h",
+        "group": "user",
+        "description": "views of the candidate's category in the last 24 h that were not clicked",
+        "default": 0.0,
+        "transform": "log1p",
+        "source": "state",
+        "windows": [
+          "24h"
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "art_age_hours",
+        "group": "article",
+        "description": "hours since the article was first seen",
+        "default": 0.0,
+        "transform": "log1p",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "art_ctr_1h",
+        "group": "article",
+        "description": "smoothed CTR over 1 h",
+        "default": 0.04,
+        "transform": "none",
+        "source": "state",
+        "windows": [
+          "1h",
+          "24h"
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "art_ctr_6h",
+        "group": "article",
+        "description": "smoothed CTR over 6 h",
+        "default": 0.04,
+        "transform": "none",
+        "source": "state",
+        "windows": [
+          "6h",
+          "24h"
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "art_ctr_24h",
+        "group": "article",
+        "description": "smoothed CTR over 24 h",
+        "default": 0.04,
+        "transform": "none",
+        "source": "state",
+        "windows": [
+          "24h"
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "art_pop_pct_24h",
+        "group": "article",
+        "description": "percentile of the article's 24 h clicks within the pool (articles viewed in the 24 h before the current 5-minute bucket)",
+        "default": 0.5,
+        "transform": "none",
+        "source": "state",
+        "windows": [
+          "24h"
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "art_title_len",
+        "group": "article",
+        "description": "words in the normalized title",
+        "default": 0.0,
+        "transform": "none",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "pair_hist_cos_max",
+        "group": "pair",
+        "description": "max cosine between the candidate's text embedding and the user's recent items",
+        "default": 0.0,
+        "transform": "none",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "pair_hist_cos_mean",
+        "group": "pair",
+        "description": "mean cosine between the candidate's text embedding and the user's recent items",
+        "default": 0.0,
+        "transform": "none",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "pair_top_cat",
+        "group": "pair",
+        "description": "candidate's category is the user's top category (0/1)",
+        "default": 0.0,
+        "transform": "none",
+        "source": "state",
+        "windows": [],
+        "dtype": "float32"
+      },
+      {
+        "name": "pair_two_tower_cos",
+        "group": "pair",
+        "description": "cosine of the two-tower user and item vectors (computed by the model, from M4)",
+        "default": 0.0,
+        "transform": "none",
+        "source": "model",
+        "windows": [],
+        "dtype": "float32"
+      }
+    ],
+    "constants": {
+      "bucket_seconds": 300,
+      "windows_buckets": {
+        "1h": 12,
+        "6h": 72,
+        "24h": 288
+      },
+      "retain_buckets": 300,
+      "session_seconds": 1800,
+      "half_life_seconds": 604800.0,
+      "hist_max": 50,
+      "kappa_article": 1.0,
+      "kappa_category": 100.0,
+      "default_ctr": 0.04
+    }
+  }
+}

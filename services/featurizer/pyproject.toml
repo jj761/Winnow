@@ -1,11 +1,18 @@
 [project]
 name = "winnow-featurizer"
 version = "0.1.0"
-description = "Winnow online featurizer (Redis Stream -> feature state). Built in M7."
+description = "Winnow online featurizer: Redis Stream of user events -> feature state in Redis."
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "winnow-core",
+  "redis[hiredis]>=5.2",
+  "numpy>=2.1",
+  "prometheus-client>=0.21",
+  "pydantic-settings>=2.6",
 ]
+
+[project.scripts]
+featurizer = "winnow_featurizer.worker:run"
 
 [build-system]
 requires = ["uv_build>=0.10,<0.11"]

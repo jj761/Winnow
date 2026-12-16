@@ -1,0 +1,23 @@
+{
+  "opset": 17,
+  "two_tower": "two_tower",
+  "ranker": "ranker",
+  "setting": "O",
+  "dim": 128,
+  "max_hist": 50,
+  "n_dense": 20,
+  "files": [
+    "MODEL_CARD.md",
+    "calibration.json",
+    "category_clf.joblib",
+    "feature_spec.json",
+    "item_tower.onnx",
+    "manifest.json",
+    "metrics.json",
+    "ranker.onnx",
+    "ranker_item_tower.onnx",
+    "subcategory_clf.joblib",
+    "text_encoder.json",
+    "user_tower.onnx"
+  ]
+}

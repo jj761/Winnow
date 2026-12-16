@@ -82,6 +82,7 @@ testpaths = ["packages/py/winnow_core/tests", "ml/tests", "services", "tests"]
 markers = [
   "slow: long-running tests (excluded from `winnow check`)",
   "redis: needs a reachable Redis (REDIS_TEST_URL)",
+  "postgres: needs a reachable Postgres test database (PG_TEST_URL)",
   "integration: needs the docker compose stack",
 ]
 timeout = 300

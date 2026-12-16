@@ -97,11 +97,7 @@ class RedisStateStore:
     def incr(self, ns: str, keys: Sequence[Key], amounts: Sequence[int], bucket: int) -> None:
         pipe = self.r.pipeline(transaction=False)
         for k, n in zip(keys, amounts, strict=True):
-            ks = key_str(k)
-            name = f"cnt:{ns}:{ks}"
-            pipe.hincrby(name, str(bucket), int(n))
-            pipe.expire(name, COUNTER_TTL_SECONDS)
-            pipe.zadd(f"act:{ns}", {ks: bucket}, gt=True)
+            self.counter_incr(pipe, ns, k, n, bucket)
         pipe.execute()
 
     def window_counts(
@@ -139,13 +135,17 @@ class RedisStateStore:
                 pipe.execute()
 
     # ------------------------------------------------------------------ users
-    def get_user(self, uid: Key) -> UserState | None:
+    @staticmethod
+    def user_reads(pipe: Any, uid: Key) -> None:
+        """Queue the three reads of one user's state on ``pipe`` (see :meth:`parse_user`)."""
         u = key_str(uid)
-        pipe = self.r.pipeline(transaction=False)
         pipe.hgetall(f"u:{u}:meta")
         pipe.lrange(f"u:{u}:hist", 0, -1)
         pipe.hgetall(f"u:{u}:aff")
-        res: list[Any] = pipe.execute()
+
+    @staticmethod
+    def parse_user(res: Sequence[Any]) -> UserState | None:
+        """The state from the three replies queued by :meth:`user_reads`."""
         meta = cast(dict[str, str], res[0])
         if not meta:
             return None
@@ -166,9 +166,23 @@ class RedisStateStore:
         state.hist_items, state.hist_ts, state.hist_kind = items, ts, kinds
         return state
 
-    def put_user(self, uid: Key, state: UserState) -> None:
+    def get_user(self, uid: Key) -> UserState | None:
+        return self.get_users([uid])[0]
+
+    def get_users(self, uids: Sequence[Key]) -> list[UserState | None]:
+        """Several users' states in one round trip."""
+        if not uids:
+            return []
+        pipe = self.r.pipeline(transaction=False)
+        for uid in uids:
+            self.user_reads(pipe, uid)
+        res: list[Any] = pipe.execute()
+        return [self.parse_user(res[3 * i : 3 * i + 3]) for i in range(len(uids))]
+
+    @staticmethod
+    def user_writes(pipe: Any, uid: Key, state: UserState) -> None:
+        """Queue the writes that replace one user's state on ``pipe``."""
         u = key_str(uid)
-        pipe = self.r.pipeline(transaction=True)
         pipe.delete(f"u:{u}:hist", f"u:{u}:aff")
         if len(state.hist_items):
             pipe.rpush(
@@ -190,4 +204,17 @@ class RedisStateStore:
                 "aff_ts": "" if state.aff_ts is None else repr(state.aff_ts),
             },
         )
+
+    @staticmethod
+    def counter_incr(pipe: Any, ns: str, k: Key, n: int, bucket: int) -> None:
+        """Queue one counter increment on ``pipe`` (as :meth:`incr` does)."""
+        ks = key_str(k)
+        name = f"cnt:{ns}:{ks}"
+        pipe.hincrby(name, str(bucket), int(n))
+        pipe.expire(name, COUNTER_TTL_SECONDS)
+        pipe.zadd(f"act:{ns}", {ks: bucket}, gt=True)
+
+    def put_user(self, uid: Key, state: UserState) -> None:
+        pipe = self.r.pipeline(transaction=True)
+        self.user_writes(pipe, uid, state)
         pipe.execute()

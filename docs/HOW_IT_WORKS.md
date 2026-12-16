@@ -144,6 +144,33 @@ Live, two slots (4th and 9th) also try fresh articles that have had few views, s
 
 **The package the live service loads.** `winnow export` writes `models/v1`: the retrieval and ranking networks in ONNX (a portable format that runs fast without PyTorch), the probability correction, the feature recipe, the topic classifiers, the text-encoder version, the metrics and a model card. Every network is checked against PyTorch on random inputs, and the largest difference is 0.0000033.
 
+## M7 — Serving the models live (recsvc and the featurizer)
+
+Up to M6 the models only scored MIND's logged impressions. **recsvc** is the service that builds a feed on demand.
+
+**One request.**
+
+1. It reads the user's state from Redis in a single round trip.
+2. It turns their recent reading into a vector.
+3. It collects about 500 candidates: the nearest articles in the HNSW index, the newest articles, and the trending ones.
+4. It computes the same features the ranker was trained on and scores every candidate.
+5. It diversifies the top 50 and returns 20.
+
+For every item it keeps a short explanation in Redis: where the article came from, its rank at each stage, and which two articles in the user's history the ranker paid most attention to. That is what the "Why this?" panel will show.
+
+**Keeping state up to date.** Every view, click and "not interested" becomes an event on a Redis Stream. The **featurizer** reads the stream and updates the same counters and user histories the offline replay builds, using the same code. Delivery is at least once: an event is acknowledged only after it is applied, and each event id is remembered for two days, so a resent event is never counted twice.
+
+**New users.** A user who picks topics at sign-up gets a pseudo-history: the most clicked current articles in those topics. It is marked as such and never counted as real clicks, which is the "onboarding" point of the M6 cold-start curve.
+
+**Speed.** On this laptop a single feed takes 44–74 ms, mostly in the ranker. Under load the service is limited by CPU: it handles about 60 feeds per second with 500 candidates, while the spec asks for 100 per second at under 50 ms. Scoring fewer candidates is faster but finds fewer of the articles people click. `docs/SERVING.md` has the measurements.
+
+Two changes made it faster without changing any result:
+
+- The ranker's attention step was exported in an equivalent, cheaper form.
+- Article counters are read from a copy refreshed every 5 seconds instead of on every request.
+
+Tests check that the served features are identical to the offline definition.
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

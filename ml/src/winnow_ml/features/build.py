@@ -39,6 +39,7 @@ from winnow_core.features.compute import (
     seed_user,
 )
 from winnow_core.features.inmemory import InMemoryStateStore
+from winnow_core.features.model_inputs import transform
 from winnow_core.features.spec import (
     KIND_SEED,
     RETAIN_BUCKETS,
@@ -435,14 +436,6 @@ def build_features(
 
 
 # ---------------------------------------------------------------------- normalization
-def _transform(x: NDArray[np.float64], kind: str) -> NDArray[np.float64]:
-    if kind == "log1p":
-        return np.log1p(np.maximum(x, 0.0))
-    if kind == "none":
-        return x
-    raise ValueError(f"unknown transform {kind!r}")
-
-
 def norm_stats(train_dir: Path) -> dict[str, dict[str, float | str]]:
     """Per feature: transform, then mean and std over the train table's defined values."""
     sums = {f.name: [0.0, 0.0, 0] for f in STATE_FEATURES}
@@ -451,7 +444,7 @@ def norm_stats(train_dir: Path) -> dict[str, dict[str, float | str]]:
         df = pl.read_parquet(part, columns=list(STATE_FEATURE_NAMES))
         n_rows += df.height
         for f in STATE_FEATURES:
-            x = _transform(df[f.name].to_numpy().astype(np.float64), f.transform)
+            x = transform(df[f.name].to_numpy().astype(np.float64), f.transform)
             x = x[~np.isnan(x)]
             acc = sums[f.name]
             acc[0] += float(x.sum())

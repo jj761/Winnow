@@ -163,7 +163,7 @@ def test_thompson_prefers_strong_article_and_reports_probability() -> None:
     picks = [thompson_pick(a, b, rng)[0] for _ in range(200)]
     assert np.mean(np.array(picks) == 1) > 0.95
     _, prob = thompson_pick(a, b, rng)
-    assert 0.0 <= prob <= 1.0
+    assert 0.0 < prob <= 1.0  # never 0 for the chosen article
 
 
 def test_thompson_probability_matches_frequency() -> None:
@@ -192,3 +192,21 @@ def test_fill_explore_removes_duplicates_and_handles_short_lists() -> None:
     merged, flags = fill_explore_slots([1, 2, 3], [2, 9])
     assert merged == [1, 3, 2, 9]
     assert flags == [False, False, True, True]
+
+
+def test_thompson_picks_are_distinct_with_valid_probabilities() -> None:
+    from winnow_core.rerank.explore import thompson_picks
+
+    rng = np.random.default_rng(3)
+    a = np.array([30.0, 2.0, 2.0, 2.0, 1.0])
+    b = np.array([70.0, 98.0, 98.0, 98.0, 99.0])
+    for _ in range(50):
+        picks = thompson_picks(a, b, 3, rng)
+        idx = [i for i, _ in picks]
+        assert len(set(idx)) == 3
+        assert all(0.0 < p <= 1.0 for _, p in picks)
+    first = [thompson_picks(a, b, 1, rng, mc_draws=400)[0] for _ in range(300)]
+    freq = sum(i == 0 for i, _ in first) / len(first)
+    mean_prob = float(np.mean([p for i, p in first if i == 0]))
+    assert abs(freq - mean_prob) < 0.08  # the estimate tracks the real choice rate
+    assert len(thompson_picks(a, b, 10, rng)) == 5

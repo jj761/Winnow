@@ -68,6 +68,45 @@ class TargetAttention(nn.Module):
         return (w[..., None] * h).sum(dim=2), w
 
 
+class FactoredTargetAttention(nn.Module):
+    """The same function as a trained :class:`TargetAttention`, rearranged for inference.
+
+    The first attention layer sees ``[h, c, h - c, h * c]``; writing its weight as four blocks
+    ``W1..W4`` gives ``(W1 + W3) h + (W2 - W3) c + W4 (h * c) + b``. The first two terms are
+    computed once per history item and once per candidate instead of once per pair, and the
+    last is a batched matrix product, so the (candidates x history x 4a) input is never built.
+    Used only for export; results match the original up to float rounding.
+    """
+
+    def __init__(self, att: TargetAttention) -> None:
+        super().__init__()
+        first, gelu, last = att.mlp[0], att.mlp[1], att.mlp[2]
+        assert isinstance(first, nn.Linear) and isinstance(last, nn.Linear)
+        a = att.proj_h.out_features
+        w = first.weight.detach()
+        w1, w2, w3, w4 = w[:, :a], w[:, a : 2 * a], w[:, 2 * a : 3 * a], w[:, 3 * a :]
+        self.proj_h, self.proj_c = att.proj_h, att.proj_c
+        self.w_h = nn.Parameter((w1 + w3).clone(), requires_grad=False)  # (hidden, a)
+        self.w_c = nn.Parameter((w2 - w3).clone(), requires_grad=False)
+        self.w_p = nn.Parameter(w4.clone(), requires_grad=False)
+        self.b = nn.Parameter(first.bias.detach().clone(), requires_grad=False)
+        self.gelu, self.last = gelu, last
+
+    def forward(self, hist: Tensor, mask: Tensor, cand: Tensor) -> tuple[Tensor, Tensor]:
+        h = self.proj_h(hist)  # (b, L, a)
+        c = self.proj_c(cand)  # (b, g, a)
+        z_h = h @ self.w_h.T  # (b, L, k)
+        z_c = c @ self.w_c.T + self.b  # (b, g, k)
+        cw = c[:, :, None, :] * self.w_p[None, None]  # (b, g, k, a)
+        z_p = h[:, None] @ cw.transpose(-1, -2)  # (b, g, L, k)
+        z = z_p + z_h[:, None] + z_c[:, :, None]
+        s = self.last(self.gelu(z)).squeeze(-1)  # (b, g, L)
+        m = mask[:, None, :].expand_as(s)
+        s = s.masked_fill(~m, float("-inf"))
+        w = torch.softmax(s, dim=-1).nan_to_num(0.0)
+        return w @ h, w
+
+
 class MeanHistory(nn.Module):
     """Ablation: the same projection, but every history item weighs the same."""
 

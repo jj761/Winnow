@@ -38,6 +38,7 @@ test-results/
 
 # --- ONNX outside fixtures ---
 *.onnx
+!/tests/fixtures/**/*.onnx
 !tests/fixtures/**/*.onnx
 
 # --- OS / editor ---

@@ -1,8 +1,8 @@
 """`winnow check`: the Python half of the "keep it green" gate.
 
 Runs, in order: ruff lint, ruff format check, pyright, pytest (everything except `slow`
-and `integration`). It sets WINNOW_REQUIRE_REDIS=1 so tests that need Redis FAIL when
-Redis is missing instead of silently skipping (see docs/DECISIONS.md).
+and `integration`). It sets WINNOW_REQUIRE_REDIS=1 and WINNOW_REQUIRE_POSTGRES=1 so tests that need
+Redis or Postgres FAIL when it is missing instead of silently skipping (see docs/DECISIONS.md).
 """
 
 from __future__ import annotations
@@ -35,7 +35,12 @@ def _steps(include_types: bool) -> list[Step]:
 
 
 def run_check(include_types: bool = True) -> int:
-    env = {**os.environ, "WINNOW_REQUIRE_REDIS": "1", "PYTHONUTF8": "1"}
+    env = {
+        **os.environ,
+        "WINNOW_REQUIRE_REDIS": "1",
+        "WINNOW_REQUIRE_POSTGRES": "1",
+        "PYTHONUTF8": "1",
+    }
     results: list[tuple[str, bool, float]] = []
     for step in _steps(include_types):
         print(f"\n=== {step.name} ===", flush=True)

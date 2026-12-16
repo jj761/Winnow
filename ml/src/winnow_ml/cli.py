@@ -504,6 +504,78 @@ def report() -> None:
     typer.echo(f"wrote {write_results()}")
 
 
+serve_app = typer.Typer(help="Local serving helpers.", no_args_is_help=True)
+app.add_typer(serve_app, name="serve")
+
+
+@serve_app.command("seed")
+def serve_seed(
+    source: Annotated[str, typer.Option(help="fixture | mind-small | mind-large")] = "fixture",
+    limit: Annotated[int, typer.Option(help="Articles to load.")] = 3000,
+    hours: Annotated[float, typer.Option(help="Spread ingest times over this many hours.")] = 60.0,
+    version: Annotated[str, typer.Option(help="Model bundle under models/.")] = "v1",
+) -> None:
+    """Load articles into the serving database (Postgres) and announce them to recsvc."""
+    import os
+
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.serving_seed import seed_articles
+
+    db = os.environ.get("DATABASE_URL")
+    if not db:
+        raise typer.BadParameter("set DATABASE_URL (see .env.example)")
+    bundle = (
+        repo_root() / "tests" / "fixtures" / "serving" / "bundle"
+        if version == "fixture"
+        else models_dir() / version
+    )
+    ids = seed_articles(source, db, os.environ.get("REDIS_URL"), bundle, limit, hours)
+    typer.echo(f"[seed] inserted {len(ids)} articles from {source}")
+
+
+@serve_app.command("simulate")
+def serve_simulate(
+    users: Annotated[int, typer.Option(help="Simulated users.")] = 100,
+    rounds: Annotated[int, typer.Option(help="Feeds per user.")] = 3,
+    seed: Annotated[int, typer.Option(help="Random seed (also names the users).")] = 0,
+    version: Annotated[str, typer.Option(help="Bundle whose category list to use.")] = "v1",
+) -> None:
+    """Simulated users read feeds from a running recsvc and send view and click events."""
+    import os
+
+    from winnow_ml.paths import models_dir, repo_root
+    from winnow_ml.serving_sim import simulate
+
+    bundle = (
+        repo_root() / "tests" / "fixtures" / "serving" / "bundle"
+        if version == "fixture"
+        else models_dir() / version
+    )
+    import joblib
+
+    cats = list(joblib.load(bundle / "category_clf.joblib")["classes"])
+    out = simulate(
+        os.environ.get("RECSVC_URL", "http://localhost:8000"),
+        os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+        cats,
+        users,
+        rounds,
+        seed,
+    )
+    typer.echo(f"[simulate] {out}")
+
+
+@app.command("export-fixture")
+def export_fixture_cmd() -> None:
+    """Train a small bundle on the synthetic mini-MIND and write tests/fixtures/serving/ (the
+    service tests run on it)."""
+    from winnow_ml.fixture_bundle import build_fixture_bundle
+    from winnow_ml.paths import repo_root
+
+    info = build_fixture_bundle(repo_root() / "tests" / "fixtures" / "serving")
+    typer.echo(f"[fixture] {info['articles']} articles, metrics {info['metrics']}")
+
+
 @app.command("export")
 def export_cmd(
     version: Annotated[str, typer.Option(help="Bundle name under models/.")] = "v1",
