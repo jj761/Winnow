@@ -197,8 +197,8 @@ class Service:
         if engine is None:
             return 0
         with psycopg.connect(self.settings.database_url) as conn:
-            rows = engine.catalog.add(load_articles(conn, engine.bundle, ids=ids))
-        engine.add_articles_rows(rows)
+            batch = load_articles(conn, engine.bundle, ids=ids)
+        rows = engine.add_articles(batch)
         self._update_gauges()
         return len(rows)
 

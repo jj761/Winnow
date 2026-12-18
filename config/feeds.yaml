@@ -1,0 +1,1274 @@
+# Live news sources for the ingest worker.
+#
+# A feed is fetched only when `terms_ok: true`. The ingest worker never changes that field: it is
+# set by hand after the publisher's terms were checked or its permission obtained. Notes on each
+# source are in docs/FEEDS_TERMS.md.
+#
+# Fields:
+#   name         shown as the source on each card
+#   url          RSS or Atom feed (English-language; the text encoder is English-only)
+#   topic_hint   world | india | business | tech | science | sports | entertainment | health
+#                (for monitoring only; the category shown comes from the classifier)
+#   terms_url    the page the terms summary was taken from ("" when none was used)
+#   terms_class  permission: the publisher granted permission for non-commercial use
+#                open:       an open licence allows republishing with attribution
+#                personal:   the published feed terms allow personal, non-commercial use
+#                unverified: the terms page could not be read; approved for this local project
+#   terms_ok     whether the feed may be fetched
+#   top_stories  true for editorial top-stories feeds (they feed the trending prior)
+
+feeds:
+  # ---- world -----------------------------------------------------------------
+  - name: ABC News
+    url: https://abcnews.go.com/abcnews/topstories
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: ANSA English
+    url: https://www.ansa.it/english/news/english_nr_rss.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Al Jazeera
+    url: https://www.aljazeera.com/xml/rss/all.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Axios
+    url: https://api.axios.com/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: BBC News
+    url: https://feeds.bbci.co.uk/news/rss.xml
+    topic_hint: world
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: BBC News World
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+    topic_hint: world
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Bangkok Post
+    url: https://www.bangkokpost.com/rss/data/topstories.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Boston Globe
+    url: https://www.bostonglobe.com/arc/outboundfeeds/rss/?outputType=xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: CBC Top Stories
+    url: https://www.cbc.ca/webfeed/rss/rss-topstories
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: CBC World
+    url: https://www.cbc.ca/webfeed/rss/rss-world
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: CBS News
+    url: https://www.cbsnews.com/latest/rss/main
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: CNA
+    url: https://www.channelnewsasia.com/rssfeeds/8395986
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: CNN
+    url: http://rss.cnn.com/rss/edition_world.rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: CTV News
+    url: https://www.ctvnews.ca/arc/outboundfeeds/rss/?outputType=xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Channel 4 News
+    url: https://www.channel4.com/news/feed
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Christian Science Monitor
+    url: https://rss.csmonitor.com/feeds/all
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: DW World
+    url: https://rss.dw.com/rdf/rss-en-world
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Daily Maverick
+    url: https://www.dailymaverick.co.za/dmrss/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Dawn
+    url: https://www.dawn.com/feeds/home
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Der Spiegel International
+    url: https://www.spiegel.de/international/index.rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: El País English
+    url: https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Euronews
+    url: https://www.euronews.com/rss?level=theme&name=news
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: France 24
+    url: https://www.france24.com/en/rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Global News
+    url: https://globalnews.ca/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Global Voices
+    url: https://globalvoices.org/feed/
+    topic_hint: world
+    terms_url: https://globalvoices.org/about/global-voices-attribution-policy/
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: Haaretz
+    url: https://www.haaretz.com/srv/haaretz-latest-headlines
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Hindustan Times World
+    url: https://www.hindustantimes.com/feeds/rss/world-news/rssfeed.xml
+    topic_hint: world
+    terms_url: https://www.hindustantimes.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Hong Kong Free Press
+    url: https://hongkongfp.com/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Inquirer
+    url: https://www.inquirer.net/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Irish Times
+    url: https://www.irishtimes.com/arc/outboundfeeds/feed-world/?outputType=xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Japan Times
+    url: https://www.japantimes.co.jp/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Jerusalem Post
+    url: https://www.jpost.com/rss/rssfeedsheadlines.aspx
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Kathmandu Post
+    url: https://kathmandupost.com/rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Korea Herald
+    url: https://www.koreaherald.com/rss/newsAll
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Kyiv Independent
+    url: https://kyivindependent.com/news-archive/rss/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Le Monde in English
+    url: https://www.lemonde.fr/en/rss/une.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Los Angeles Times
+    url: https://www.latimes.com/world-nation/rss2.0.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: 'Mail & Guardian'
+    url: https://mg.co.za/atom/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Meduza English
+    url: https://meduza.io/rss/en/all
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: NBC News
+    url: https://feeds.nbcnews.com/nbcnews/public/news
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: NPR News
+    url: https://feeds.npr.org/1001/rss.xml
+    topic_hint: world
+    terms_url: https://www.npr.org/about-npr/179881519/rights-and-permissions-information
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: NZ Herald
+    url: https://www.nzherald.co.nz/arc/outboundfeeds/rss/section/world/?outputType=xml&_website=nzh
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Nation Africa
+    url: https://nation.africa/kenya/rss.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: New York Times World
+    url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: News24
+    url: https://www.news24.com/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Newsweek
+    url: https://www.newsweek.com/rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: PBS NewsHour
+    url: https://www.pbs.org/newshour/feeds/rss/headlines
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Politico
+    url: https://rss.politico.com/politics-news.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Politico Europe
+    url: https://www.politico.eu/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Premium Times
+    url: https://www.premiumtimesng.com/feed
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: ProPublica
+    url: https://www.propublica.org/feeds/propublica/main
+    topic_hint: world
+    terms_url: https://www.propublica.org/steal-our-stories
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: RFI English
+    url: https://www.rfi.fr/en/rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: RNZ World
+    url: https://www.rnz.co.nz/rss/world.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: RTÉ News
+    url: https://www.rte.ie/feeds/rss/?index=/news/world/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Rappler
+    url: https://www.rappler.com/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Rest of World
+    url: https://restofworld.org/feed/latest
+    topic_hint: world
+    terms_url: ''
+    terms_class: unverified
+    terms_ok: true
+    top_stories: false
+  - name: SBS News
+    url: https://www.sbs.com.au/news/feed
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Semafor
+    url: https://www.semafor.com/rss.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Sky News Home
+    url: https://feeds.skynews.com/feeds/rss/home.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: Sky News World
+    url: https://feeds.skynews.com/feeds/rss/world.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: South China Morning Post
+    url: https://www.scmp.com/rss/91/feed
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Straits Times
+    url: https://www.straitstimes.com/news/world/rss.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Sydney Morning Herald
+    url: https://www.smh.com.au/rss/world.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: TIME
+    url: https://time.com/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Taipei Times
+    url: https://www.taipeitimes.com/xml/index.rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Age
+    url: https://www.theage.com.au/rss/feed.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Atlantic
+    url: https://www.theatlantic.com/feed/all/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Conversation
+    url: https://theconversation.com/global/articles.atom
+    topic_hint: world
+    terms_url: https://theconversation.com/global/republishing-guidelines
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: The Daily Star
+    url: https://www.thedailystar.net/frontpage/rss.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Globe and Mail
+    url: https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/world/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Guardian World
+    url: https://www.theguardian.com/world/rss
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: The Hill
+    url: https://thehill.com/news/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The National
+    url: https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The New Yorker
+    url: https://www.newyorker.com/feed/news
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Times of Israel
+    url: https://www.timesofisrael.com/feed/
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Toronto Star
+    url: http://www.thestar.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: UN News
+    url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
+    topic_hint: world
+    terms_url: https://www.un.org/en/about-us/terms-of-use
+    terms_class: personal
+    terms_ok: true
+    top_stories: false
+  - name: Vox
+    url: https://www.vox.com/rss/index.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Wall Street Journal
+    url: https://feeds.a.dj.com/rss/RSSWorldNews.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Washington Post
+    url: https://feeds.washingtonpost.com/rss/world
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Yle News
+    url: https://feeds.yle.fi/uutiset/v1/recent.rss?publisherIds=YLE_NEWS
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Yonhap
+    url: https://en.yna.co.kr/RSS/news.xml
+    topic_hint: world
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  # ---- india -----------------------------------------------------------------
+  - name: Deccan Herald
+    url: https://www.deccanherald.com/feed/
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Hindustan Times India
+    url: https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml
+    topic_hint: india
+    terms_url: https://www.hindustantimes.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Indian Express
+    url: https://indianexpress.com/section/india/feed/
+    topic_hint: india
+    terms_url: https://indianexpress.com/syndication/
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: NDTV
+    url: https://feeds.feedburner.com/ndtvnews-top-stories
+    topic_hint: india
+    terms_url: https://www.ndtv.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: New Indian Express
+    url: https://www.newindianexpress.com/stories.rss
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Newslaundry
+    url: https://www.newslaundry.com/stories.rss
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Press Information Bureau
+    url: https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3
+    topic_hint: india
+    terms_url: https://pib.gov.in/CopyrightPolicy.aspx
+    terms_class: unverified
+    terms_ok: true
+    top_stories: false
+  - name: Scroll
+    url: https://feeds.feedburner.com/ScrollinArticles.rss
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Hindu
+    url: https://www.thehindu.com/news/national/feeder/default.rss
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: The Quint
+    url: https://www.thequint.com/stories.rss
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Times of India
+    url: https://timesofindia.indiatimes.com/rssfeedstopstories.cms
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: true
+  - name: Times of India India
+    url: https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms
+    topic_hint: india
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  # ---- business --------------------------------------------------------------
+  - name: BBC Business
+    url: https://feeds.bbci.co.uk/news/business/rss.xml
+    topic_hint: business
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Business Insider
+    url: https://feeds.businessinsider.com/custom/all
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Business Standard
+    url: https://www.business-standard.com/rss/latest.rss
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: BusinessLine
+    url: https://www.thehindubusinessline.com/feeder/default.rss
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: CNBC
+    url: https://www.cnbc.com/id/100003114/device/rss/rss.html
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Economic Times
+    url: https://economictimes.indiatimes.com/rssfeedstopstories.cms
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Financial Times
+    url: https://www.ft.com/world?format=rss
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Forbes
+    url: https://www.forbes.com/innovation/feed/
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Fortune
+    url: https://fortune.com/feed/fortune-feeds/?id=3230629
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Indian Express Business
+    url: https://indianexpress.com/section/business/feed/
+    topic_hint: business
+    terms_url: https://indianexpress.com/syndication/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: MarketWatch
+    url: https://feeds.content.dowjones.io/public/rss/mw_topstories
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Mint
+    url: https://www.livemint.com/rss/news
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Mint Companies
+    url: https://www.livemint.com/rss/companies
+    topic_hint: business
+    terms_url: https://www.livemint.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Mint Markets
+    url: https://www.livemint.com/rss/markets
+    topic_hint: business
+    terms_url: https://www.livemint.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Moneycontrol
+    url: https://www.moneycontrol.com/rss/latestnews.xml
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: NPR Business
+    url: https://feeds.npr.org/1006/rss.xml
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: New York Times Business
+    url: https://rss.nytimes.com/services/xml/rss/nyt/Business.xml
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Nikkei Asia
+    url: https://asia.nikkei.com/rss/feed/nar
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Conversation Business
+    url: https://theconversation.com/global/topics/business-1/articles.atom
+    topic_hint: business
+    terms_url: https://theconversation.com/global/republishing-guidelines
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: The Economist
+    url: https://www.economist.com/international/rss.xml
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Guardian Business
+    url: https://www.theguardian.com/uk/business/rss
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Hindu Business
+    url: https://www.thehindu.com/business/feeder/default.rss
+    topic_hint: business
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  # ---- tech ------------------------------------------------------------------
+  - name: Ars Technica
+    url: https://feeds.arstechnica.com/arstechnica/index
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: BBC Technology
+    url: https://feeds.bbci.co.uk/news/technology/rss.xml
+    topic_hint: tech
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: CNBC Technology
+    url: https://www.cnbc.com/id/19854910/device/rss/rss.html
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Engadget
+    url: https://www.engadget.com/rss.xml
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: IEEE Spectrum
+    url: https://spectrum.ieee.org/feeds/feed.rss
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Indian Express Technology
+    url: https://indianexpress.com/section/technology/feed/
+    topic_hint: tech
+    terms_url: https://indianexpress.com/syndication/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: MIT Technology Review
+    url: https://www.technologyreview.com/feed/
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Mint Technology
+    url: https://www.livemint.com/rss/technology
+    topic_hint: tech
+    terms_url: https://www.livemint.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: NPR Technology
+    url: https://feeds.npr.org/1019/rss.xml
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: New York Times Technology
+    url: https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: TechCrunch
+    url: https://techcrunch.com/feed/
+    topic_hint: tech
+    terms_url: https://techcrunch.com/rss-terms-of-use/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Conversation Technology
+    url: https://theconversation.com/global/topics/technology-1/articles.atom
+    topic_hint: tech
+    terms_url: https://theconversation.com/global/republishing-guidelines
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: The Guardian Technology
+    url: https://www.theguardian.com/uk/technology/rss
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Register
+    url: https://www.theregister.com/headlines.atom
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Verge
+    url: https://www.theverge.com/rss/index.xml
+    topic_hint: tech
+    terms_url: https://www.voxmedia.com/legal/terms-of-use
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Wired
+    url: https://www.wired.com/feed/rss
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: ZDNET
+    url: https://www.zdnet.com/news/rss.xml
+    topic_hint: tech
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  # ---- science ---------------------------------------------------------------
+  - name: BBC Science
+    url: https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
+    topic_hint: science
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Mongabay
+    url: https://news.mongabay.com/feed/
+    topic_hint: science
+    terms_url: ''
+    terms_class: unverified
+    terms_ok: true
+    top_stories: false
+  - name: NASA News
+    url: https://www.nasa.gov/news-release/feed/
+    topic_hint: science
+    terms_url: https://www.nasa.gov/nasa-brand-center/images-and-media/
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: NASA Science
+    url: https://science.nasa.gov/feed/
+    topic_hint: science
+    terms_url: https://www.nasa.gov/nasa-brand-center/images-and-media/
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: NPR Science
+    url: https://feeds.npr.org/1007/rss.xml
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Nature
+    url: https://www.nature.com/nature.rss
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: New Scientist
+    url: https://www.newscientist.com/feed/home/
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: New York Times Science
+    url: https://rss.nytimes.com/services/xml/rss/nyt/Science.xml
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Quanta Magazine
+    url: https://api.quantamagazine.org/feed/
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Science
+    url: https://www.science.org/rss/news_current.xml
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: ScienceDaily
+    url: https://www.sciencedaily.com/rss/all.xml
+    topic_hint: science
+    terms_url: https://www.sciencedaily.com/terms.htm
+    terms_class: personal
+    terms_ok: true
+    top_stories: false
+  - name: Scientific American
+    url: https://www.scientificamerican.com/platform/syndication/rss/
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Conversation Environment
+    url: https://theconversation.com/global/topics/environment-1/articles.atom
+    topic_hint: science
+    terms_url: https://theconversation.com/global/republishing-guidelines
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: The Conversation Science
+    url: https://theconversation.com/global/topics/science-1/articles.atom
+    topic_hint: science
+    terms_url: https://theconversation.com/global/republishing-guidelines
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: The Guardian Science
+    url: https://www.theguardian.com/science/rss
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Hindu Science
+    url: https://www.thehindu.com/sci-tech/science/feeder/default.rss
+    topic_hint: science
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  # ---- sports ----------------------------------------------------------------
+  - name: ABC Australia Sport
+    url: https://www.abc.net.au/news/feed/2942460/rss.xml
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: BBC Sport
+    url: https://feeds.bbci.co.uk/sport/rss.xml
+    topic_hint: sports
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: ESPN
+    url: https://www.espn.com/espn/rss/news
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: ESPN Soccer
+    url: https://www.espn.com/espn/rss/soccer/news
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: ESPNcricinfo
+    url: https://www.espncricinfo.com/rss/content/story/feeds/0.xml
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Hindustan Times Cricket
+    url: https://www.hindustantimes.com/feeds/rss/cricket/rssfeed.xml
+    topic_hint: sports
+    terms_url: https://www.hindustantimes.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Hindustan Times Sports
+    url: https://www.hindustantimes.com/feeds/rss/sports/rssfeed.xml
+    topic_hint: sports
+    terms_url: https://www.hindustantimes.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Indian Express Sports
+    url: https://indianexpress.com/section/sports/feed/
+    topic_hint: sports
+    terms_url: https://indianexpress.com/syndication/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Mint Sports
+    url: https://www.livemint.com/rss/sports
+    topic_hint: sports
+    terms_url: https://www.livemint.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Sky Sports
+    url: https://www.skysports.com/rss/12040
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Guardian Sport
+    url: https://www.theguardian.com/uk/sport/rss
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Hindu Sport
+    url: https://www.thehindu.com/sport/feeder/default.rss
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Times of India Sports
+    url: https://timesofindia.indiatimes.com/rssfeeds/4719148.cms
+    topic_hint: sports
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  # ---- entertainment ---------------------------------------------------------
+  - name: 'BBC Entertainment & Arts'
+    url: https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml
+    topic_hint: entertainment
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Hindustan Times Entertainment
+    url: https://www.hindustantimes.com/feeds/rss/entertainment/rssfeed.xml
+    topic_hint: entertainment
+    terms_url: https://www.hindustantimes.com/rss
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Indian Express Entertainment
+    url: https://indianexpress.com/section/entertainment/feed/
+    topic_hint: entertainment
+    terms_url: https://indianexpress.com/syndication/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: New York Times Arts
+    url: https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml
+    topic_hint: entertainment
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Conversation Arts
+    url: https://theconversation.com/global/topics/arts-1/articles.atom
+    topic_hint: entertainment
+    terms_url: https://theconversation.com/global/republishing-guidelines
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: The Guardian Culture
+    url: https://www.theguardian.com/uk/culture/rss
+    topic_hint: entertainment
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Hindu Entertainment
+    url: https://www.thehindu.com/entertainment/feeder/default.rss
+    topic_hint: entertainment
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: Times of India Entertainment
+    url: https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms
+    topic_hint: entertainment
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  # ---- health ----------------------------------------------------------------
+  - name: BBC Health
+    url: https://feeds.bbci.co.uk/news/health/rss.xml
+    topic_hint: health
+    terms_url: https://www.bbc.co.uk/usingthebbc/terms/
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: KFF Health News
+    url: https://kffhealthnews.org/feed/
+    topic_hint: health
+    terms_url: ''
+    terms_class: unverified
+    terms_ok: true
+    top_stories: false
+  - name: NPR Health
+    url: https://feeds.npr.org/1128/rss.xml
+    topic_hint: health
+    terms_url: https://www.npr.org/about-npr/179881519/rights-and-permissions-information
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: New York Times Health
+    url: https://rss.nytimes.com/services/xml/rss/nyt/Health.xml
+    topic_hint: health
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: STAT
+    url: https://www.statnews.com/feed/
+    topic_hint: health
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: The Conversation Health
+    url: https://theconversation.com/global/topics/health-1/articles.atom
+    topic_hint: health
+    terms_url: https://theconversation.com/global/republishing-guidelines
+    terms_class: open
+    terms_ok: true
+    top_stories: false
+  - name: The Guardian Health
+    url: https://www.theguardian.com/society/health/rss
+    topic_hint: health
+    terms_url: ''
+    terms_class: permission
+    terms_ok: true
+    top_stories: false
+  - name: WHO News
+    url: https://www.who.int/rss-feeds/news-english.xml
+    topic_hint: health
+    terms_url: https://www.who.int/about/policies/publishing/copyright
+    terms_class: open
+    terms_ok: true
+    top_stories: false

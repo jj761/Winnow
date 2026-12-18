@@ -1,11 +1,25 @@
 [project]
 name = "winnow-ingest"
 version = "0.1.0"
-description = "Winnow live article ingestion worker (RSS/Atom -> embed -> classify -> store). Built in M8."
+description = "Winnow live article ingestion worker (RSS/Atom -> embed -> classify -> store)."
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "winnow-core",
+  "winnow-recsvc",
+  "feedparser>=6.0",
+  "httpx>=0.28",
+  "numpy>=2.0",
+  "psycopg[binary]>=3.2",
+  "redis[hiredis]>=5.2",
+  "prometheus-client>=0.21",
+  "pydantic-settings>=2.6",
+  "pyyaml>=6.0",
+  "torch>=2.5",
+  "sentence-transformers>=3.3",
 ]
+
+[project.scripts]
+ingest = "winnow_ingest.worker:run"
 
 [build-system]
 requires = ["uv_build>=0.10,<0.11"]

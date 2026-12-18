@@ -6,7 +6,7 @@
 !services/recsvc
 !services/featurizer
 !ml/pyproject.toml
-!services/ingest/pyproject.toml
+!services/ingest
 !config
 **/__pycache__
 **/tests

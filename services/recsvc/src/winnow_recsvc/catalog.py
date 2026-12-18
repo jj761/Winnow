@@ -7,6 +7,11 @@ articles leave the feed); the index holds only the *active* ones: younger than
 Arrays are indexed by catalog row; ``row_of`` maps article ids to rows. Text embeddings are also
 kept in an array indexed directly by article id (``emb_by_aid``), which is what the shared
 feature code expects.
+
+A catalog that requests are reading is never modified: ``extended`` returns a new catalog with
+the extra rows (rows only ever append, so every row number keeps its meaning), and the engine
+swaps it in with one assignment. Modifying the arrays in place let a reader see some arrays
+already grown and others not.
 """
 
 from __future__ import annotations
@@ -73,40 +78,54 @@ class Catalog:
         return len(self.ids)
 
     def add(self, a: ArticleRows) -> NDArray[np.int64]:
-        """Add articles not already present; returns the rows of the new ones."""
+        """Add articles not already present, in place; returns the rows of the new ones. Only for
+        a catalog no other thread can see yet (while it is being built)."""
+        new, rows = self.extended(a)
+        with self.lock:
+            for f in _FIELDS:
+                setattr(self, f, getattr(new, f))
+        return rows
+
+    def extended(self, a: ArticleRows) -> tuple[Catalog, NDArray[np.int64]]:
+        """A new catalog with the articles not already present appended, and their rows. This
+        catalog is left unchanged."""
         with self.lock:
             new = np.array([int(i) not in self.row_of for i in a.ids.tolist()], dtype=bool)
             if not new.any():
-                return np.zeros(0, dtype=np.int64)
+                return self, np.zeros(0, dtype=np.int64)
             sel = np.flatnonzero(new)
             start = len(self.ids)
             emb = np.asarray(a.text_emb[sel], dtype=np.float32)
-            self.ids = np.concatenate([self.ids, a.ids[sel]])
-            self.titles += [a.titles[i] for i in sel]
-            self.summaries += [a.summaries[i] for i in sel]
-            self.urls += [a.urls[i] for i in sel]
-            self.cat = np.concatenate([self.cat, a.cat[sel]])
-            self.sub = np.concatenate([self.sub, a.sub[sel]])
-            self.first_seen = np.concatenate([self.first_seen, a.first_seen[sel]])
-            self.expires = np.concatenate([self.expires, a.expires[sel]])
-            self.dup_of = np.concatenate([self.dup_of, a.dup_of[sel]])
-            self.title_len = np.concatenate(
-                [self.title_len, np.array([title_length(a.titles[i]) for i in sel])]
-            )
-            self.text_emb = np.concatenate([self.text_emb, emb])
             tt = a.tt_vec[sel].astype(np.float32)
             rk = a.rk_vec[sel].astype(np.float32)
-            self.tt_vec = tt if len(self.tt_vec) == 0 else np.concatenate([self.tt_vec, tt])
-            self.rk_vec = rk if len(self.rk_vec) == 0 else np.concatenate([self.rk_vec, rk])
+            row_of = dict(self.row_of)
             for k, aid in enumerate(a.ids[sel].tolist()):
-                self.row_of[int(aid)] = start + k
+                row_of[int(aid)] = start + k
             top = int(a.ids[sel].max())
-            if top >= len(self.emb_by_aid):
-                grown = np.zeros((max(top + 1, 2 * len(self.emb_by_aid)), TEXT_DIM), np.float32)
-                grown[: len(self.emb_by_aid)] = self.emb_by_aid
-                self.emb_by_aid = grown
-            self.emb_by_aid[a.ids[sel]] = emb
-            return np.arange(start, start + len(sel), dtype=np.int64)
+            by_aid = np.zeros((max(top + 1, len(self.emb_by_aid)), TEXT_DIM), np.float32)
+            by_aid[: len(self.emb_by_aid)] = self.emb_by_aid
+            by_aid[a.ids[sel]] = emb
+            out = Catalog(
+                dim=self.dim,
+                ids=np.concatenate([self.ids, a.ids[sel]]),
+                titles=self.titles + [a.titles[i] for i in sel],
+                summaries=self.summaries + [a.summaries[i] for i in sel],
+                urls=self.urls + [a.urls[i] for i in sel],
+                cat=np.concatenate([self.cat, a.cat[sel]]),
+                sub=np.concatenate([self.sub, a.sub[sel]]),
+                first_seen=np.concatenate([self.first_seen, a.first_seen[sel]]),
+                expires=np.concatenate([self.expires, a.expires[sel]]),
+                dup_of=np.concatenate([self.dup_of, a.dup_of[sel]]),
+                title_len=np.concatenate(
+                    [self.title_len, np.array([title_length(a.titles[i]) for i in sel])]
+                ),
+                text_emb=np.concatenate([self.text_emb, emb]),
+                tt_vec=tt if len(self.tt_vec) == 0 else np.concatenate([self.tt_vec, tt]),
+                rk_vec=rk if len(self.rk_vec) == 0 else np.concatenate([self.rk_vec, rk]),
+                row_of=row_of,
+                emb_by_aid=by_aid,
+            )
+            return out, np.arange(start, start + len(sel), dtype=np.int64)
 
     def rows(self, aids: NDArray[np.integer] | list[int]) -> NDArray[np.int64]:
         """Rows of the given article ids (-1 for unknown ids)."""
@@ -123,6 +142,12 @@ class Catalog:
     def newest(self, rows: NDArray[np.int64], k: int) -> NDArray[np.int64]:
         order = np.argsort(-self.first_seen[rows], kind="stable")
         return rows[order[:k]]
+
+
+_FIELDS = (
+    *("ids", "titles", "summaries", "urls", "cat", "sub", "first_seen", "expires", "dup_of"),
+    *("title_len", "text_emb", "tt_vec", "rk_vec", "row_of", "emb_by_aid"),
+)
 
 
 class AnnIndex:

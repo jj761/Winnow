@@ -98,6 +98,51 @@ def some_traffic(engine: Engine, users: int = 30, seed: int = 0, now: float = NO
 
 
 # ---------------------------------------------------------------------- pipeline
+def split_rows(a: ArticleRows, k: int) -> tuple[ArticleRows, ArticleRows]:
+    def part(sel: slice) -> ArticleRows:
+        return ArticleRows(
+            ids=a.ids[sel],
+            titles=a.titles[sel],
+            summaries=a.summaries[sel],
+            urls=a.urls[sel],
+            cat=a.cat[sel],
+            sub=a.sub[sel],
+            first_seen=a.first_seen[sel],
+            expires=a.expires[sel],
+            dup_of=a.dup_of[sel],
+            text_emb=a.text_emb[sel],
+            tt_vec=a.tt_vec[sel],
+            rk_vec=a.rk_vec[sel],
+        )
+
+    return part(slice(0, k)), part(slice(k, None))
+
+
+def test_adding_articles_never_changes_a_catalog_being_read(
+    bundle: Bundle, client: redis.Redis
+) -> None:
+    """New articles go into a copy that replaces the catalog in one step. Growing the arrays in
+    place let a reader see some of them longer than others (seen live during the M8 soak)."""
+    first, rest = split_rows(fixture_rows(bundle), 40)
+    catalog = Catalog(dim=bundle.dim)
+    catalog.add(first)
+    engine = Engine(bundle, catalog, client, ServingConfig(), seed=0)
+    engine.rebuild_index(NOW)
+    old = engine.catalog
+    sizes = {f: len(getattr(old, f)) for f in ("ids", "first_seen", "expires", "dup_of", "tt_vec")}
+    rows = engine.add_articles(rest, now=NOW)
+    assert {f: len(getattr(old, f)) for f in sizes} == sizes  # the old catalog is untouched
+    new = engine.catalog
+    assert new is not old and engine.store.catalog is new
+    assert len(new) == len(old) + len(rest.ids) and rows.tolist() == list(range(40, len(new)))
+    assert {len(getattr(new, f)) for f in sizes} == {len(new)}
+    assert new.rows(first.ids).tolist() == old.rows(first.ids).tolist()  # rows keep meaning
+    assert np.array_equal(new.emb_by_aid[rest.ids], rest.text_emb.astype(np.float32))
+    assert len(engine.index) == len(new.active_rows(NOW, 72))
+    again = engine.add_articles(rest, now=NOW)  # already present: nothing changes
+    assert len(again) == 0 and engine.catalog is new
+
+
 def test_feed_has_unique_active_items_with_probabilities(engine: Engine) -> None:
     some_traffic(engine)
     res = engine.recommend("u1", n=20, now=NOW)

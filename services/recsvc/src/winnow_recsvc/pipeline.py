@@ -58,7 +58,7 @@ from winnow_core.rerank.explore import (
 )
 from winnow_core.rerank.mmr import mmr_order
 from winnow_recsvc.bundle import Bundle
-from winnow_recsvc.catalog import AnnIndex, Catalog
+from winnow_recsvc.catalog import AnnIndex, ArticleRows, Catalog
 from winnow_recsvc.config import ServingConfig
 from winnow_recsvc.store import RequestStore, ServingStore
 
@@ -131,6 +131,7 @@ class Engine:
         self.trending: NDArray[np.int64] = np.zeros(0, dtype=np.int64)  # catalog rows
         self.rng = np.random.default_rng(seed)
         self.rng_lock = threading.Lock()
+        self.add_lock = threading.Lock()
         self.rerank_cfg = RerankConfig(
             lam=cfg.lam, cap=cfg.cap, block=cfg.block, dup_threshold=cfg.dup_threshold
         )
@@ -138,8 +139,9 @@ class Engine:
     # ------------------------------------------------------------------ maintenance
     def rebuild_index(self, now: float | None = None) -> int:
         now = time.time() if now is None else now
-        rows = self.catalog.active_rows(now, self.cfg.active_hours)
-        self.index.rebuild(self.catalog.tt_vec, rows)
+        c = self.catalog
+        rows = c.active_rows(now, self.cfg.active_hours)
+        self.index.rebuild(c.tt_vec, rows)
         return len(rows)
 
     def publish_meta(self, rows: NDArray[np.int64]) -> None:
@@ -155,11 +157,22 @@ class Engine:
             c.title_len[rows].tolist(),
         )
 
+    def add_articles(self, a: ArticleRows, now: float | None = None) -> NDArray[np.int64]:
+        """Swap in a catalog extended with ``a`` (one assignment, so a request sees either the
+        old catalog or the new one), then announce and index the new rows."""
+        with self.add_lock:
+            catalog, rows = self.catalog.extended(a)
+            self.catalog = catalog
+            self.store.catalog = catalog
+        self.add_articles_rows(rows, now)
+        return rows
+
     def add_articles_rows(self, rows: NDArray[np.int64], now: float | None = None) -> None:
         now = time.time() if now is None else now
         self.publish_meta(rows)
-        active = set(self.catalog.active_rows(now, self.cfg.active_hours).tolist())
-        self.index.add(self.catalog.tt_vec, np.array([r for r in rows if int(r) in active]))
+        c = self.catalog
+        active = set(c.active_rows(now, self.cfg.active_hours).tolist())
+        self.index.add(c.tt_vec, np.array([r for r in rows if int(r) in active]))
 
     def refresh_trending(self, now: float | None = None, keep: int = 200) -> NDArray[np.int64]:
         """Active articles by 6 h smoothed CTR x freshness; also written to Redis ``trending``
@@ -232,12 +245,15 @@ class Engine:
         return picked
 
     # ------------------------------------------------------------------ helpers
-    def _history_rows(self, state: UserState | None) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
-        """(article ids, catalog rows) of the user's history, newest first, known articles only."""
+    def _history_rows(
+        self, state: UserState | None, c: Catalog
+    ) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
+        """(article ids, rows of ``c``) of the user's history, newest first, known articles only.
+        Callers pass the catalog they read everything else from."""
         if state is None or len(state.hist_items) == 0:
             return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
         aids = np.frombuffer(state.hist_items, dtype=np.int64)[::-1].copy()
-        rows = self.catalog.rows(aids)
+        rows = c.rows(aids)
         keep = rows >= 0
         return aids[keep], rows[keep]
 
@@ -263,7 +279,7 @@ class Engine:
             rs = RequestStore(self.store, uid, len(bundle.categories))
             rs.prefetch(now)
             excluded = rs.excluded | set(exclude or [])
-            hist_aids, hist_rows = self._history_rows(rs.user)
+            hist_aids, hist_rows = self._history_rows(rs.user, c)
 
         with timer.stage("user_tower"):
             h_tt, mask = bundle.history_input(
@@ -482,7 +498,7 @@ class Engine:
         with timer.stage("state"):
             rs = RequestStore(self.store, uid, 0)
             rs.prefetch(now)
-            hist_aids, _ = self._history_rows(rs.user)
+            hist_aids, _ = self._history_rows(rs.user, c)
             blocked = rs.excluded | set(exclude or []) | set(hist_aids.tolist())
         with timer.stage("candidates"):
             rows = c.active_rows(now, self.cfg.active_hours)

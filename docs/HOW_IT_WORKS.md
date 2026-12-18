@@ -171,6 +171,24 @@ Two changes made it faster without changing any result:
 
 Tests check that the served features are identical to the offline definition.
 
+## M8 — Real news, every ten minutes (ingestion)
+
+Winnow now recommends real, current news. Many news sites publish an RSS feed: a small file listing their latest headlines with a short summary and a link. Every ten minutes the **ingest worker** checks each feed. It asks only for what changed since last time, so an unchanged feed costs the site almost nothing.
+
+For each new headline, the worker:
+
+1. cleans up the text and the link, so the same article reached through two links is stored once;
+2. turns the headline and summary into a vector, with the exact same encoder the models were trained on;
+3. checks whether it is the same story as one already stored from another outlet. If so, it is kept, but marked as a duplicate and never recommended;
+4. guesses its category, computes the vectors the two models need, and stores it;
+5. tells the model server, which can recommend it within seconds.
+
+Winnow never downloads article pages or images. It shows the headline, the source and, when it is short, the feed's own summary, and every click goes to the original site.
+
+On the first run, 178 feeds gave almost 3,000 articles in three minutes. Over a 28-hour test run the worker stored about 12,500 distinct articles, roughly 290 new ones an hour, and never crashed. A hand check of 50 random articles found 46 with a sensible category.
+
+The test run also found one bug in the model server. When new articles arrived at the very moment it was reading its article list, it could see the list half updated. Now new articles go into a copy of the list, and the copy replaces the old one all at once.
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

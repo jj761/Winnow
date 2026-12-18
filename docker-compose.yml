@@ -1,5 +1,5 @@
-# Winnow dev stack: storage, the model server and the featurizer. ingest, api and web are
-# added in their milestones (M8-M9). Ports bind to localhost only;
+# Winnow dev stack: storage, the model server, the featurizer and the ingest worker. api and
+# web are added in M9. Ports bind to localhost only;
 # WINNOW_PG_PORT / WINNOW_REDIS_PORT move them when another stack holds 5432 / 6379.
 name: winnow
 
@@ -63,6 +63,25 @@ services:
     ports:
       - '127.0.0.1:${WINNOW_FEATURIZER_PORT:-8001}:8001'
     depends_on:
+      redis:
+        condition: service_healthy
+
+  ingest:
+    build:
+      context: .
+      dockerfile: services/ingest/Dockerfile
+    environment:
+      DATABASE_URL: postgres://winnow:winnow@postgres:5432/winnow
+      REDIS_URL: redis://redis:6379/0
+      MODEL_VERSION: ${MODEL_VERSION:-v1}
+    volumes:
+      - ./models:/app/models:ro
+      - ./config:/app/config:ro
+    ports:
+      - '127.0.0.1:${WINNOW_INGEST_PORT:-8002}:8002'
+    depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
 

@@ -1,9 +1,10 @@
 # Serving: recsvc and the featurizer
 
-Two Python services turn the exported model bundle (`models/<version>/`) into live feeds.
+Three Python services turn the exported model bundle (`models/<version>/`) into live feeds.
 
 - **recsvc** (FastAPI + ONNX Runtime) answers `POST /recommend`.
 - **featurizer** applies user events from the Redis Stream `events` to the feature state in Redis.
+- **ingest** reads the news feeds in `config/feeds.yaml` and stores new articles.
 
 Both use the same feature code as offline training (`winnow_core.features`).
 
@@ -18,11 +19,7 @@ pnpm db:migrate
 ```
 
 ```powershell
-winnow serve seed --source mind-large --limit 3000
-```
-
-```powershell
-docker compose up -d --build recsvc featurizer
+docker compose up -d --build recsvc featurizer ingest
 ```
 
 ```powershell
@@ -30,7 +27,7 @@ winnow serve simulate --users 100 --rounds 3
 ```
 
 - **`pnpm db:migrate`** applies the API's migrations to `DATABASE_URL`.
-- **`winnow serve seed`** loads articles into Postgres. It spreads their ingest times over the last 60 hours, so they behave like a live pool. `--source fixture --version fixture` uses the synthetic test articles instead. MIND rows stay in the local database and are never committed. The live ingest worker (M8) replaces this step.
+- **ingest** fills the pool from live feeds within a few minutes of starting. To work offline instead, `winnow serve seed --source mind-large --limit 3000` loads MIND articles with ingest times spread over the last 60 hours (`--source fixture --version fixture` uses the synthetic test articles). MIND rows stay in the local database and are never committed.
 - **`winnow serve simulate`** runs simulated users: each one reads feeds and sends view and click events, which warms up the counters and user histories.
 
 The `.env` file sets the URLs and ports. See `.env.example`.
@@ -102,3 +99,62 @@ Two speed-ups were measured and adopted:
 One was measured and rejected:
 
 - **8-bit weights:** 1.6× faster, but the logits move by up to 0.27. Using it would require re-evaluating the model.
+
+## Ingestion (M8)
+
+The ingest worker reads every feed in `config/feeds.yaml` with `terms_ok: true`. `docs/FEEDS_TERMS.md` records the basis for each feed.
+
+**One fetch:**
+
+1. Every 10 minutes (±10%) per feed, it sends a conditional GET (`If-None-Match` / `If-Modified-Since`) with a fixed generic User-Agent and a 20 s timeout. Feeds larger than 5 MB are refused.
+2. After a failure it waits 20 minutes, then 40, and so on up to 6 hours, honouring `Retry-After`.
+3. It parses the feed with feedparser. Each link is canonicalized (lowercase scheme and host, no fragment, no tracking parameters such as `utm_*`) and keyed by its SHA-1.
+4. It skips entries that:
+   - have no link or no title;
+   - repeat a link already in the same fetch;
+   - were published more than 72 hours ago;
+   - are not in Latin script.
+5. It drops links already stored, then embeds `title + summary` with the encoder named in the bundle's `text_encoder.json`. A test checks this matches the offline embeddings to within 1e-5.
+6. An entry whose text cosine with an article from the last 72 hours is above 0.92 is stored as a near-duplicate (`dup_of`). Near-duplicates are never indexed or recommended.
+7. It classifies and stores each entry with both item vectors, then announces the new ids on `articles:new`. recsvc adds them to its index straight away.
+
+**What is stored:**
+
+- the title and the source;
+- the summary, if it is 300 characters or less after removing HTML. A longer summary is not cut, so the card shows the title alone. The encoder still sees the full summary.
+
+The worker exports metrics on port 8002: fetches by result, new articles, near-duplicates, skipped entries by reason, and failing feeds. Per-feed health (last success, last error, article count) is kept in the `feeds` table.
+
+**First run, 2026-12-16:** 178 feeds, about 120 publishers.
+
+- In the first 3 minutes the worker stored 2,871 articles, 75 of them near-duplicates.
+- Two feeds failed and backed off: one site answered HTTP 429, and one refused the TLS connection.
+
+**24-hour run.** The full stack (ingest, recsvc, featurizer, Postgres, Redis) ran for 28 hours, from 15:35 UTC on 16 December to 19:48 UTC on 17 December:
+
+- **Uptime.** The ingest worker never crashed or restarted and logged no errors.
+- **Fetches.** 29,571 in all:
+  - 22,466 returned the feed;
+  - 6,971 were answered "not modified";
+  - 134 failed.
+- **Articles.** 13,049 stored. 531 (4.1%) were near-duplicates, which leaves 12,518 that can be recommended, well above the target of 1,000.
+- **Rate.** After the first fetch of every feed, new articles arrived at about 290 an hour (178–419 per hour).
+- **Skipped entries:**
+  - 683,374 links already stored (dropped before embedding);
+  - 239,366 entries older than 72 hours;
+  - 2,924 not in Latin script;
+  - 2,872 repeats within a fetch.
+- **Feeds that kept failing.** Three never recovered, and the worker kept backing off:
+  - one site answered 403 from the start;
+  - one answered 429 from the start;
+  - one refused most TLS connections.
+
+  Six others failed briefly (404s, timeouts, DNS errors) and recovered by themselves.
+- **One recsvc bug.** The trending refresh failed twice. Both times new articles were being added while it read the catalog, and two of the catalog's arrays briefly had different lengths. New articles now go into a copy of the catalog, which replaces the old one in a single assignment, so a reader sees either the old catalog or the new one, never a mix. A test covers it.
+
+**Category spot check.** 50 stored articles were drawn at random (hash order on the id) and their predicted categories read by hand:
+
+- 46 are sensible (92%).
+- The 4 misses: a gas supply deal as `autos`, a podcast round-up as `video`, a national stockpiling advisory as `finance`, and a personal-finance column as `news`. All four had low confidence (0.45–0.70).
+- MIND has no separate science or technology category. Those stories are `news` with the subcategory `newsscienceandtechnology`.
+- Subcategories are often `other`, because the classifier knows only MIND's 60 most common ones.
