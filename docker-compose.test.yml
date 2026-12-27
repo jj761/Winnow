@@ -1,0 +1,133 @@
+# Integration stack: the whole online system against a generated fixture feed, on throwaway
+# storage. Started and stopped by tests/integration/test_stack.py (`pytest -m integration`), as
+# compose project `winnow-it`, so it never touches the dev stack's data. Needs the exported
+# model bundle in ./models.
+name: winnow-it
+
+x-db: &db postgres://winnow:winnow@postgres:5432/winnow
+x-redis: &redis redis://redis:6379/0
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: winnow
+      POSTGRES_PASSWORD: winnow
+      POSTGRES_DB: winnow
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U winnow -d winnow']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7
+    tmpfs: [/data]
+    ports:
+      - '127.0.0.1:${WINNOW_IT_REDIS_PORT:-16380}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['pnpm', '--filter', '@winnow/api', 'db:migrate']
+    environment:
+      DATABASE_URL: *db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Serves the fixture feed that the test writes into WINNOW_IT_FEED_DIR.
+  feedsrv:
+    image: python:3.12-slim-bookworm
+    command: ['python', '-m', 'http.server', '8080', '--directory', '/srv']
+    volumes:
+      - ${WINNOW_IT_FEED_DIR:?set by the integration test}:/srv:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/feed.xml')"
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  recsvc:
+    build:
+      context: .
+      dockerfile: services/recsvc/Dockerfile
+    environment:
+      DATABASE_URL: *db
+      REDIS_URL: *redis
+      MODEL_VERSION: ${MODEL_VERSION:-v1}
+      ADMIN_TOKEN: integration-admin-token
+      RECSVC_WORKERS: 2
+    volumes:
+      - ./models:/app/models:ro
+      - ./config:/app/config:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  featurizer:
+    build:
+      context: .
+      dockerfile: services/featurizer/Dockerfile
+    environment:
+      REDIS_URL: *redis
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Started after recsvc is healthy, so recsvc is subscribed to articles:new before the first
+  # article is announced.
+  ingest:
+    build:
+      context: .
+      dockerfile: services/ingest/Dockerfile
+    environment:
+      DATABASE_URL: *db
+      REDIS_URL: *redis
+      MODEL_VERSION: ${MODEL_VERSION:-v1}
+      FEEDS_CONFIG: /srv/feeds.yaml
+      INGEST_START_SPREAD_SECONDS: 1
+    volumes:
+      - ./models:/app/models:ro
+      - ./config:/app/config:ro
+      - ${WINNOW_IT_FEED_DIR:?set by the integration test}:/srv:ro
+    depends_on:
+      recsvc:
+        condition: service_healthy
+      feedsrv:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      # Not production: the session cookie must not be Secure, since the test talks plain HTTP.
+      NODE_ENV: development
+      DATABASE_URL: *db
+      REDIS_URL: *redis
+      RECSVC_URL: http://recsvc:8000
+      # A generous deadline, so a slow test machine exercises the models, not the fallback.
+      RECSVC_TIMEOUT_MS: 3000
+      ADMIN_TOKEN: integration-admin-token
+      LOG_LEVEL: warn
+    ports:
+      - '127.0.0.1:${WINNOW_IT_API_PORT:-14000}:4000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      recsvc:
+        condition: service_healthy

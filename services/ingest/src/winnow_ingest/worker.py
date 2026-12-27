@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     ingest_fetch_workers: int = 8
     ingest_user_agent: str = "WinnowNewsReader/0.1 (non-commercial research project)"
     ingest_metrics_port: int = 8002
+    # First fetches after a start are spread over this many seconds, so a restart does not hit
+    # every site at once. The integration stack sets it near zero.
+    ingest_start_spread_seconds: float = 60.0
     # Redis pub/sub channels are shared by every database of a server, so tests use their own.
     articles_channel: str = "articles:new"
 
@@ -392,7 +395,7 @@ def run() -> None:
     bundle = Bundle.load(bundle_dir, s.model_version, threads=2)
     encoder = SentenceEncoder.for_bundle(bundle_dir)
     ing = Ingestor(s, bundle, encoder, redis.Redis.from_url(s.redis_url))
-    ing.load()
+    ing.load(spread_seconds=s.ingest_start_spread_seconds)
     start_http_server(s.ingest_metrics_port)
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

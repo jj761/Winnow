@@ -63,7 +63,13 @@ uv run winnow check
 pnpm check
 ```
 
-`winnow check` expects Redis from `docker compose` to be running.
+`winnow check` expects Postgres and Redis from `docker compose` to be running. If another stack holds ports 5432 / 6379, point the tests at Winnow's with `PG_TEST_URL` (a database whose name ends in `_test`) and `REDIS_TEST_URL`.
+
+The integration test runs the whole online system in its own compose project (`docker-compose.test.yml`, throwaway storage) against a generated feed, and needs the exported model bundle in `models/`:
+
+```bash
+uv run pytest -m integration tests/integration -v
+```
 
 ## Usage
 

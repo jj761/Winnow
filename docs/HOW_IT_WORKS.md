@@ -221,3 +221,14 @@ Before every commit, two commands must pass:
 - `pnpm check`: TypeScript style (eslint, prettier), types (tsc) and tests (vitest).
 
 "Green" means everything passed. We never weaken a test to get there.
+
+## The integration test
+
+One test runs the whole online system the way a reader uses it (`tests/integration/test_stack.py`). It starts its own copy of every service with Docker Compose (`docker-compose.test.yml`), on storage that is thrown away afterwards, so it never touches real data. It needs Docker and the trained models, so it is not part of the green gates; run it with `uv run pytest -m integration tests/integration`.
+
+1. The test writes a small RSS feed of 40 made-up stories (food, sports and general news), dated now, and a tiny web server serves it.
+2. Ingest fetches the feed, embeds and categorises the stories and stores them; the model server adds them to its search index as they arrive, without a restart.
+3. A new reader consents and picks topics that have nothing to do with food. The first feed must come from the models (not the fallback), and every story on it must have an explanation.
+4. The reader clicks three food stories through the click redirect, which must send them to the stored link.
+5. Within seconds the featurizer must have added the clicks to the reader's history, raised their affinity for the clicked stories' category, and put the stories in the "seen" filter.
+6. The next feed must not show the clicked stories again, and the ranker must now give food stories a higher predicted click chance, compared with the rest of the page, than it did before the clicks. Counting food stories in the top 10 would not work: the re-ranker allows at most 3 stories of one category in each block of 10.

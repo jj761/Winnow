@@ -8,5 +8,13 @@
 !ml/pyproject.toml
 !services/ingest
 !config
+# The API image
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps/api
+!packages/ts/shared
+**/node_modules
 **/__pycache__
 **/tests
