@@ -1,7 +1,8 @@
-# Integration stack: the whole online system against a generated fixture feed, on throwaway
-# storage. Started and stopped by tests/integration/test_stack.py (`pytest -m integration`), as
-# compose project `winnow-it`, so it never touches the dev stack's data. Needs the exported
-# model bundle in ./models.
+# Integration stack: the whole online system, web app included, against a generated fixture
+# feed, on throwaway storage. Started and stopped by tests/integration/test_stack.py
+# (`pytest -m integration`) and by the Playwright tests (`pnpm e2e`), as compose project
+# `winnow-it`, so it never touches the dev stack's data. Needs the exported model bundle in
+# ./models.
 name: winnow-it
 
 x-db: &db postgres://winnow:winnow@postgres:5432/winnow
@@ -69,6 +70,7 @@ services:
       MODEL_VERSION: ${MODEL_VERSION:-v1}
       ADMIN_TOKEN: integration-admin-token
       RECSVC_WORKERS: 2
+      FEATURE_LOG_RATE: 1 # every served item, so the skew check has a full sample
     volumes:
       - ./models:/app/models:ro
       - ./config:/app/config:ro
@@ -124,6 +126,10 @@ services:
       RECSVC_TIMEOUT_MS: 3000
       ADMIN_TOKEN: integration-admin-token
       LOG_LEVEL: warn
+      WEB_ORIGIN: http://localhost:${WINNOW_IT_WEB_PORT:-18080}
+      TRUST_PROXY: '1'
+    volumes:
+      - ./results:/app/results:ro
     ports:
       - '127.0.0.1:${WINNOW_IT_API_PORT:-14000}:4000'
     depends_on:
@@ -131,3 +137,13 @@ services:
         condition: service_completed_successfully
       recsvc:
         condition: service_healthy
+
+  # The web image, for the Playwright tests in apps/web/e2e.
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '127.0.0.1:${WINNOW_IT_WEB_PORT:-18080}:80'
+    depends_on:
+      - api

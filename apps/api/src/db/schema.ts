@@ -39,6 +39,10 @@ export const users = pgTable('users', {
   isDemo: boolean('is_demo').notNull().default(false),
   isAdmin: boolean('is_admin').notNull().default(false),
   deletedAt: ts('deleted_at'),
+  // The onboarding pseudo-history recsvc seeded (newest topic first) and the time it used, so
+  // the skew check can replay a reader's features exactly.
+  seededItems: bigint('seeded_items', { mode: 'number' }).array(),
+  seededAt: ts('seeded_at'),
 });
 
 export const deviceCodes = pgTable('device_codes', {
@@ -105,6 +109,10 @@ export const feedRequests = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     at: ts('at').notNull().defaultNow(),
+    /** recsvc's clock for this page: the "now" its features were computed at. */
+    asOf: ts('as_of'),
+    /** When the article and category counters behind its features were read (recsvc's cache). */
+    countersAsOf: ts('counters_as_of'),
     mode: text('mode').notNull(),
     modelVersion: text('model_version'),
     timings: jsonb('timings'),

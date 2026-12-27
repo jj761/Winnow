@@ -12,6 +12,7 @@ import os
 for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_var, "1")
 
+import dataclasses  # noqa: E402
 import logging  # noqa: E402
 
 import uvicorn  # noqa: E402
@@ -26,6 +27,8 @@ def build() -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = Settings()  # pyright: ignore[reportCallIssue]  # values come from the environment
     cfg = ServingConfig.load(settings.serving_config, settings.rerank_config)
+    if settings.feature_log_rate is not None:
+        cfg = dataclasses.replace(cfg, feature_log_rate=settings.feature_log_rate)
     return create_app(Service(settings, cfg))
 
 

@@ -22,6 +22,7 @@ dependencies = [
 
 [project.scripts]
 recsvc = "winnow_recsvc.main:run"
+winnow-ops = "winnow_recsvc.ops:run"
 
 [build-system]
 requires = ["uv_build>=0.10,<0.11"]

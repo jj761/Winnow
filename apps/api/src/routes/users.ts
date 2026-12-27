@@ -91,7 +91,15 @@ export function userRoutes(deps: Deps): Router {
     let seeded: number[] = [];
     let seededOk = true;
     try {
-      seeded = await deps.recsvc.onboard(user.id, topics);
+      const out = await deps.recsvc.onboard(user.id, topics);
+      seeded = out.seeded;
+      if (seeded.length > 0 && out.asOf !== null) {
+        // Kept so the skew check can replay this reader's features from the logs.
+        await deps.db.query(
+          `UPDATE users SET seeded_items = $2, seeded_at = to_timestamp($3) WHERE id = $1`,
+          [user.id, seeded, out.asOf],
+        );
+      }
     } catch (err) {
       // The topics are saved either way; the feed then starts from the baseline's topic mix
       // and personalises as clicks arrive.
@@ -155,7 +163,10 @@ export function userRoutes(deps: Deps): Router {
     await transaction(deps, async (c) => {
       await c.query(`DELETE FROM events WHERE user_id = $1`, [user.id]);
       await c.query(`DELETE FROM feed_requests WHERE user_id = $1`, [user.id]);
-      await c.query(`UPDATE users SET topics = '{}' WHERE id = $1`, [user.id]);
+      await c.query(
+        `UPDATE users SET topics = '{}', seeded_items = NULL, seeded_at = NULL WHERE id = $1`,
+        [user.id],
+      );
     });
     await purgeStreamEntries(deps.redis, user.id);
     await wipeUserState(deps.redis, user.id, requestIds);

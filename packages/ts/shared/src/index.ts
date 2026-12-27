@@ -119,3 +119,15 @@ export interface FeedResponse {
 export interface ApiError {
   error: { code: string; message: string };
 }
+
+// ---------------------------------------------------------------------- recsvc contract
+// Types generated from recsvc's OpenAPI document (`pnpm gen:types`).
+import type { components } from './recsvc.gen.ts';
+
+type RecsvcSchemas = components['schemas'];
+export type RecsvcRecommendRequest = RecsvcSchemas['RecommendRequest'];
+export type RecsvcRecommendResponse = RecsvcSchemas['RecommendResponse'];
+export type RecsvcOnboardResponse = RecsvcSchemas['OnboardResponse'];
+/** recsvc's account of how one shown article reached its page. */
+export type RecsvcExplanation = RecsvcSchemas['ExplainResponse'];
+export type RecsvcHealth = RecsvcSchemas['HealthResponse'];

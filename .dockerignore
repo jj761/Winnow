@@ -15,6 +15,10 @@
 !tsconfig.base.json
 !apps/api
 !packages/ts/shared
+# The web image
+!apps/web
+apps/web/dist
+apps/web/test
 **/node_modules
 **/__pycache__
 **/tests

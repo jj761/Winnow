@@ -73,6 +73,8 @@ class RecommendResponse(BaseModel):
     request_id: str
     model_version: str
     as_of: float
+    # when the article and category counters behind the features were read (null: no features)
+    counters_as_of: float | None
     pool_size: int
     n_candidates: int
     feature_names: list[str]
@@ -88,6 +90,47 @@ class OnboardRequest(BaseModel):
 class OnboardResponse(BaseModel):
     user_id: str
     seeded: list[int]
+    as_of: float  # epoch seconds the pseudo-history was stamped with
+
+
+class Funnel(BaseModel):
+    pool: int
+    candidates: int
+    ranked: int
+    reranked: int
+    shown: int
+
+
+class Reason(BaseModel):
+    article_id: int
+    title: str | None
+    similarity: float  # cosine of the two stories' text embeddings
+    kind: Literal["read", "topic"]  # "topic": an onboarding pick, not something they read
+
+
+class ExplainResponse(BaseModel):
+    """How one shown article got onto its page (written by ``Engine._explain``)."""
+
+    funnel: Funnel
+    source: str
+    retrieval_rank: int | None
+    retrieval_cosine: float | None
+    ranker_rank: int
+    p_click: float
+    position: int
+    moved_by_rerank: int
+    explore: bool
+    explore_prob: float | None
+    because_you_read: list[Reason]
+    category: str | None
+
+
+class HealthResponse(BaseModel):
+    ready: bool
+    model_version: str | None
+    catalog: int
+    index: int
+    redis: bool
 
 
 class ReloadRequest(BaseModel):
@@ -208,6 +251,7 @@ def _response(req_id: str, res: Result, feature_names: list[str]) -> RecommendRe
         request_id=req_id,
         model_version=res.model_version,
         as_of=res.as_of,
+        counters_as_of=res.counters_as_of,
         pool_size=res.pool_size,
         n_candidates=res.n_candidates,
         feature_names=feature_names,
@@ -261,19 +305,19 @@ def create_app(service: Service, start: bool = True) -> FastAPI:
 
     @app.post("/onboard", response_model=OnboardResponse)
     def onboard(req: OnboardRequest) -> OnboardResponse:
-        return OnboardResponse(
-            user_id=req.user_id, seeded=engine().onboard(req.user_id, req.topics)
-        )
+        now = time.time()
+        seeded = engine().onboard(req.user_id, req.topics, now=now)
+        return OnboardResponse(user_id=req.user_id, seeded=seeded, as_of=now)
 
-    @app.get("/explain/{request_id}/{article_id}")
-    def explain(request_id: str, article_id: int) -> dict[str, Any]:
+    @app.get("/explain/{request_id}/{article_id}", response_model=ExplainResponse)
+    def explain(request_id: str, article_id: int) -> ExplainResponse:
         out = engine().get_explain(request_id, article_id)
         if out is None:
             raise HTTPException(404, "no explanation for this request and article")
-        return out
+        return ExplainResponse.model_validate(out)
 
-    @app.get("/health")
-    def health(response: Response) -> dict[str, Any]:
+    @app.get("/health", response_model=HealthResponse)
+    def health(response: Response) -> HealthResponse:
         eng = service.engine
         try:
             redis_ok = bool(service.client.ping())
@@ -282,13 +326,13 @@ def create_app(service: Service, start: bool = True) -> FastAPI:
         ready = eng is not None and redis_ok
         if not ready:
             response.status_code = 503
-        return {
-            "ready": ready,
-            "model_version": eng.bundle.version if eng else None,
-            "catalog": len(eng.catalog) if eng else 0,
-            "index": len(eng.index) if eng else 0,
-            "redis": redis_ok,
-        }
+        return HealthResponse(
+            ready=ready,
+            model_version=eng.bundle.version if eng else None,
+            catalog=len(eng.catalog) if eng else 0,
+            index=len(eng.index) if eng else 0,
+            redis=redis_ok,
+        )
 
     @app.get("/metrics")
     def metrics() -> Response:

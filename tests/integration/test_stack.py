@@ -10,6 +10,9 @@ the exported model bundle in ``models/``, so it is marked ``integration`` and le
 
 ``WINNOW_IT_KEEP=1`` leaves the stack running afterwards (``docker compose -p winnow-it down -v``
 removes it).
+
+The Playwright tests in ``apps/web/e2e`` use the same stack and feed; they write the feed with
+``python tests/integration/test_stack.py <dir>``.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -438,13 +442,46 @@ def test_a_click_reshapes_the_next_feed(stack: list[Item]) -> None:
         assert lift_after > lift_before, (
             f"food / other mean click probability: {lift_before:.3f} before, {lift_after:.3f} after"
         )
-        # "Because you read" names the history items the ranker attended to most; whichever
-        # they are, they must come from this reader's own history.
+        # "Because you read" cites the reader's closest stories by text: always from their own
+        # history, and for food stories now the food they read, never an onboarding pick
+        # passed off as reading.
         cited = {int(b["article_id"]) for e in after for b in e.get("because_you_read") or []}
         hist = {int(x.split("|")[0]) for x in rds.list(f"u:{uid}:hist")}
         assert cited and cited <= hist, f"explanations cite {cited}, history is {hist}"
+        for e in after:
+            for b in e.get("because_you_read") or []:
+                assert (b["kind"] == "read") == (int(b["article_id"]) in clicked_ids), b
+        food_reasons = [
+            e["because_you_read"][0]
+            for c, e in zip(nxt["items"], after, strict=True)
+            if group_of.get(c["title"]) == "food" and e.get("because_you_read")
+        ]
+        assert food_reasons and all(b["kind"] == "read" for b in food_reasons), food_reasons
 
     # 7. Postgres has the clicks too (the API's own record, apart from the stream).
     o = httpx.get(f"{API}/api/admin/overview", headers=ADMIN, timeout=10).json()
     assert o["events24h"].get("click", 0) >= 3
     assert o["featurizer"] is not None and o["featurizer"]["pending"] == 0
+
+    # 8. The features recsvc served can be rebuilt from Postgres alone (training/serving
+    # skew). The stack logs every served item, so every page from the models is checked:
+    # at least the first feed and the one after the clicks.
+    out = subprocess.run(
+        [*COMPOSE, "exec", "-T", "recsvc", "winnow-ops", "skew-check", "--hours", "2"],
+        cwd=ROOT,
+        # exec reads the whole file, which needs the feed directory set; its value is unused.
+        env={**os.environ, "WINNOW_IT_FEED_DIR": str(ROOT)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+    o = httpx.get(f"{API}/api/admin/overview", headers=ADMIN, timeout=10).json()
+    assert o["skew"] is not None and o["skew"]["ok"], o["skew"]
+    assert o["skew"]["n_values"] >= 2 * 20 * 15, o["skew"]
+    assert o["skew"]["pass_rate"] == 1.0, out.stdout
+
+
+if __name__ == "__main__":
+    # Writes the fixture feed for the browser tests, which run against the same stack.
+    write_feed(Path(sys.argv[1]), fixture_items())

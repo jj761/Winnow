@@ -140,7 +140,8 @@ function Details({ e, timings }: { e: Explanation; timings: Record<string, numbe
               <li key={b.article_id} className="rounded-2xl bg-paper px-4 py-3">
                 <span className="font-serif">{b.title ?? 'An earlier story'}</span>
                 <span className="ml-2 font-mono text-xs text-muted">
-                  weight {b.weight.toFixed(2)}
+                  {b.kind === 'topic' ? 'a pick for your topics, ' : ''}similarity{' '}
+                  {b.similarity.toFixed(2)}
                 </span>
               </li>
             ))}

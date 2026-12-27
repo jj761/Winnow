@@ -22,7 +22,7 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['apps/api/**/*.ts', 'packages/ts/**/*.ts'],
+    files: ['apps/api/**/*.ts', 'packages/ts/**/*.{ts,mts,mjs}', 'apps/web/e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   {

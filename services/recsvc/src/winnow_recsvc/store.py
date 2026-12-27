@@ -3,8 +3,8 @@
 Article metadata (category codes, first-seen time, title length) never changes after ingestion
 and the catalog holds the same values that are written to Redis, so reading it from memory
 gives identical features without a Redis round trip. Everything else (counters, user state)
-comes from Redis. The pool snapshot is the same for a whole 5-minute bucket (see
-``pool_snapshot``) and is cached per bucket.
+comes from Redis. The pool snapshot ignores the current 5-minute bucket (see ``pool_snapshot``)
+and is cached per bucket and counter copy.
 
 Article and category counters (the article-feature inputs) are read from an in-process copy
 refreshed from Redis every ``CACHE_SECONDS`` (``CounterCache``), so a request does not wait on
@@ -53,6 +53,7 @@ class CounterCache:
     csum: dict[str, NDArray[np.int64]]  # ns -> (n_keys, last - first + 2) prefix sums
     newest: dict[str, NDArray[np.int64]]  # ns -> newest bucket with a count, per row
     made: float  # monotonic time
+    wall: float  # epoch seconds the copy was read at: it holds what Redis had by then
 
     def covers(self, last_bucket: int) -> bool:
         return self.first <= last_bucket - RETAIN_BUCKETS + 1 and last_bucket <= self.last
@@ -109,7 +110,7 @@ def load_counter_cache(client: redis.Redis, now: float | None = None) -> Counter
             [np.zeros((len(members), 1), dtype=np.int64), np.cumsum(mat, axis=1)], axis=1
         )
         newest[ns] = top
-    return CounterCache(first, last, rows, csum, newest, time.monotonic())
+    return CounterCache(first, last, rows, csum, newest, time.monotonic(), now)
 
 
 def seen_key(uid: str) -> str:
@@ -125,7 +126,7 @@ class ServingStore:
         self.redis = RedisStateStore(client)
         self.r = client
         self.catalog = catalog
-        self._pool: tuple[int, NDArray[np.int64]] | None = None
+        self._pool: tuple[int, CounterCache | None, NDArray[np.int64]] | None = None
         self._pool_lock = threading.Lock()
         self.cache: CounterCache | None = None
         self.cache_seconds = CACHE_SECONDS
@@ -142,6 +143,13 @@ class ServingStore:
         if time.monotonic() - c.made > 3 * self.cache_seconds:  # refresh loop stalled
             return None
         return c
+
+    def counters_as_of(self, now: float) -> float:
+        """When the article and category counters a request at ``now`` reads were current:
+        the cache's read time, or ``now`` when the request falls back to Redis. Logged with
+        each page so the skew check can replay the counters to the same moment."""
+        c = self._cached(CACHED[0], bucket_of(now))
+        return now if c is None else c.wall
 
     # metadata from memory
     def get_articles(self, aids: NDArray[np.int64]) -> ArticleBatch:
@@ -204,15 +212,18 @@ class ServingStore:
         self.redis.put_user(uid, state)
 
     def pool(self, bucket: int) -> NDArray[np.int64]:
+        """The pool snapshot for ``bucket``, kept until the bucket or the counter copy changes,
+        so it always comes from the same copy as the counters (``counters_as_of``)."""
+        source = self._cached(CACHED[0], None)
         cached = self._pool
-        if cached is not None and cached[0] == bucket:
-            return cached[1]
+        if cached is not None and cached[0] == bucket and cached[1] is source:
+            return cached[2]
         with self._pool_lock:
             cached = self._pool
-            if cached is not None and cached[0] == bucket:
-                return cached[1]
+            if cached is not None and cached[0] == bucket and cached[1] is source:
+                return cached[2]
             vals = pool_snapshot(self, bucket)
-            self._pool = (bucket, vals)
+            self._pool = (bucket, source, vals)
             return vals
 
     def excluded(self, uid: str, now: float) -> set[int]:

@@ -123,8 +123,12 @@ def model_card(m: dict[str, Any], manifest: dict[str, Any], encoder: dict[str, A
     lines += [
         "",
         "## Limitations",
-        "- Trained on US news from 2019; the live audience, outlets and topics differ. Live "
-        "metrics come from the interleaving experiment, not from these numbers.",
+        "- Trained on US news from 2019; the live audience, outlets and topics differ. There is "
+        "no live experiment, so how much of the offline gain carries over to live readers is "
+        "not measured.",
+        "- The ranker's target attention adds little (about 0.005 nDCG@10) and its weights stay "
+        "close to uniform on live articles, so they are not used to explain recommendations; "
+        '"Why this?" cites the history items closest in text instead.',
         "- No position-bias modelling: MIND shuffles impressions, so there is no position signal "
         "to learn from, and live logs are not used for training.",
         "- Categories are predicted by a text classifier (about 75% accurate on MIND categories), "

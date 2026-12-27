@@ -124,7 +124,8 @@ export class FakeRecsvc {
             return send(200, {
               request_id: body.request_id,
               model_version: 'test',
-              as_of: Date.now() / 1000,
+              as_of: 1_800_000_100.5,
+              counters_as_of: 1_800_000_097.25,
               pool_size: this.articles.length,
               n_candidates: ids.length,
               feature_names: ['f1', 'f2'],
@@ -144,7 +145,7 @@ export class FakeRecsvc {
           if (url === '/onboard') {
             const body = JSON.parse(raw) as Record<string, unknown>;
             this.onboardCalls.push(body);
-            return send(200, { user_id: body['user_id'], seeded: [1, 2] });
+            return send(200, { user_id: body['user_id'], seeded: [1, 2], as_of: 1_800_000_000.25 });
           }
           if (url.startsWith('/explain/')) {
             const [, , rid, aid] = url.split('/');

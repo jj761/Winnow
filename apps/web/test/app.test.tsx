@@ -118,7 +118,9 @@ function mockApi(initial: { me: Me | null; feed?: (page: number, mode: string) =
         moved_by_rerank: 0,
         explore: false,
         explore_prob: null,
-        because_you_read: [{ article_id: 77, title: 'An earlier read', weight: 0.42 }],
+        because_you_read: [
+          { article_id: 77, title: 'An earlier read', similarity: 0.42, kind: 'read' },
+        ],
         category: 'news',
       });
     }
@@ -318,7 +320,7 @@ describe('results', () => {
     expect(within(ranking).getByText('Winnow (live features)')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'New readers' })).toBeInTheDocument();
     expect(screen.getByText('1,234')).toBeInTheDocument();
-  });
+  }, 20_000); // longer than the 15 s wait above, which the default 5 s test timeout would cut short
 });
 
 const ci = (mean: number) => ({ mean, lo: mean - 0.001, hi: mean + 0.001 });

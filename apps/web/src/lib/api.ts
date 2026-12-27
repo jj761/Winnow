@@ -6,6 +6,7 @@ import {
   type FeedMode,
   type FeedResponse,
   type Me,
+  type RecsvcExplanation,
   type Topic,
 } from '@winnow/shared';
 
@@ -35,20 +36,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T>(path: string, body: unknown = {}) =>
   call<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
-export interface Explanation {
-  funnel: { pool: number; candidates: number; ranked: number; reranked: number; shown: number };
-  source: string;
-  retrieval_rank: number | null;
-  retrieval_cosine: number | null;
-  ranker_rank: number;
-  p_click: number;
-  position: number;
-  moved_by_rerank: number;
-  explore: boolean;
-  explore_prob: number | null;
-  because_you_read: Array<{ article_id: number; title: string | null; weight: number }>;
-  category: string | null;
-}
+/** recsvc's explanation, passed through by the API (generated from recsvc's contract). */
+export type Explanation = RecsvcExplanation;
 
 export interface CI {
   mean: number;

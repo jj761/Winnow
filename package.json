@@ -13,8 +13,10 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "pnpm -r test",
+    "e2e": "pnpm --filter @winnow/web e2e",
     "doctor": "node scripts/doctor.mjs",
     "dev": "pnpm -r --parallel dev",
+    "gen:types": "uv run python -m winnow_recsvc.openapi && pnpm --filter @winnow/shared gen:types",
     "db:migrate": "pnpm --filter @winnow/api db:migrate"
   },
   "devDependencies": {

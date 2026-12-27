@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     admin_token: str = Field(min_length=8)
     serving_config: Path = Field(default_factory=lambda: repo_root() / "config" / "serving.yaml")
     rerank_config: Path = Field(default_factory=lambda: repo_root() / "config" / "rerank.yaml")
+    feature_log_rate: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="overrides serving.yaml (tests log everything)"
+    )
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,7 @@ pytestmark = pytest.mark.postgres
 
 FIX = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "serving"
 
-# Every column the Python services read or write (recsvc and featurizer now; ingest in M8).
+# Every column the Python services read or write (recsvc, featurizer, ingest and winnow-ops).
 USED_COLUMNS = {
     "articles": {
         "id",
@@ -37,7 +37,11 @@ USED_COLUMNS = {
     "article_vectors": {"article_id", "model_version", "item_vec", "ranker_vec", "text_emb"},
     "feeds": {"id", "url", "enabled", "etag", "last_modified", "last_ok_at", "last_error"},
     "events": {"id", "user_id", "request_id", "article_id", "type", "at"},
-    "feed_items": {"request_id", "position", "article_id", "features"},
+    "feed_items": {"request_id", "position", "article_id", "source", "features"},
+    "feed_requests": {"id", "user_id", "at", "as_of", "fallback"},
+    "users": {"id", "seeded_items", "seeded_at"},
+    "skew_checks": {"n_values", "max_abs_diff", "pass_rate", "ok", "details"},
+    "device_codes": {"code", "user_id"},
 }
 
 

@@ -234,9 +234,28 @@ def test_explanations_name_history_and_funnel(engine: Engine) -> None:
     item = engine.get_explain("req-1", res.items[0].article_id)
     assert item is not None
     assert item["funnel"]["shown"] == 10 and item["funnel"]["candidates"] == res.n_candidates
-    assert 1 <= len(item["because_you_read"]) <= 2
-    assert item["because_you_read"][0]["title"]
+    because = item["because_you_read"]
+    assert 1 <= len(because) <= 2
+    assert because[0]["title"] and {b["kind"] for b in because} == {"read"}
+    # The cited stories are the reader's closest by text, most similar first.
+    emb = engine.catalog.emb_by_aid.astype(np.float64)
+    state = RedisStateStore(engine.r).get_user("u4")
+    assert state is not None
+    hist = list(state.hist_items)
+    sims = emb[hist] @ emb[res.items[0].article_id]
+    assert because[0]["article_id"] == hist[int(np.argmax(sims))]
+    assert because[0]["similarity"] == pytest.approx(float(sims.max()), abs=1e-4)
+    assert because[0]["similarity"] >= because[-1]["similarity"]
     assert engine.get_explain("req-1", -5) is None
+
+
+def test_onboarding_picks_are_not_called_reading(engine: Engine) -> None:
+    picked = engine.onboard("fresh", engine.bundle.categories[:2], now=NOW)
+    res = engine.recommend("fresh", n=10, now=NOW)
+    assert res.explain is not None
+    for it in res.items:
+        for b in res.explain["items"][str(it.article_id)]["because_you_read"]:
+            assert b["kind"] == "topic" and b["article_id"] in picked
 
 
 def test_baseline_mixes_topics_and_respects_the_cap(engine: Engine) -> None:

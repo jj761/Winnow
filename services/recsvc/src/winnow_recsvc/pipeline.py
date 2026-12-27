@@ -112,6 +112,7 @@ class Result:
     pool_size: int
     n_candidates: int
     explain: dict[str, Any] | None = None
+    counters_as_of: float | None = None  # see ServingStore.counters_as_of
 
 
 class Engine:
@@ -250,12 +251,21 @@ class Engine:
     ) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
         """(article ids, rows of ``c``) of the user's history, newest first, known articles only.
         Callers pass the catalog they read everything else from."""
+        aids, rows, _ = self._history(state, c)
+        return aids, rows
+
+    def _history(
+        self, state: UserState | None, c: Catalog
+    ) -> tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.int64]]:
+        """``_history_rows`` plus each item's kind (``KIND_CLICK``, ``KIND_PSEUDO``, ...)."""
         if state is None or len(state.hist_items) == 0:
-            return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
+            z = np.zeros(0, dtype=np.int64)
+            return z, z.copy(), z.copy()
         aids = np.frombuffer(state.hist_items, dtype=np.int64)[::-1].copy()
+        kinds = np.asarray(state.hist_kind, dtype=np.int64)[::-1].copy()
         rows = c.rows(aids)
         keep = rows >= 0
-        return aids[keep], rows[keep]
+        return aids[keep], rows[keep], kinds[keep]
 
     def _log_mask(self, n: int) -> NDArray[np.bool_]:
         with self.rng_lock:
@@ -279,7 +289,7 @@ class Engine:
             rs = RequestStore(self.store, uid, len(bundle.categories))
             rs.prefetch(now)
             excluded = rs.excluded | set(exclude or [])
-            hist_aids, hist_rows = self._history_rows(rs.user, c)
+            hist_aids, hist_rows, hist_kinds = self._history(rs.user, c)
 
         with timer.stage("user_tower"):
             h_tt, mask = bundle.history_input(
@@ -322,6 +332,7 @@ class Engine:
             return Result([], timer.ms, bundle.version, now, len(active), 0, None)
 
         with timer.stage("features"):
+            counters_as_of = self.store.counters_as_of(now)
             aids = c.ids[cand]
             raw = impression_features(
                 rs, uid, aids, now, c.emb_by_aid, pool=self.store.pool(bucket_of(now))
@@ -332,7 +343,7 @@ class Engine:
             h_rk, _ = bundle.history_input(
                 c.rk_vec[hist_rows] if len(hist_rows) else _empty(bundle.dim)
             )
-            logits, att = bundle.rank(h_rk, mask, c.rk_vec[cand], dense, c.cat[cand], c.sub[cand])
+            logits, _ = bundle.rank(h_rk, mask, c.rk_vec[cand], dense, c.cat[cand], c.sub[cand])
             p = bundle.p_click(logits)
 
         with timer.stage("rerank"):
@@ -364,9 +375,11 @@ class Engine:
             )
         timer.ms["total"] = round((time.perf_counter() - t_all) * 1000.0, 3)
         explain = self._explain(
-            items, cand, aids, merged, top, logits, p, att, hist_aids, ann_rank, len(active)
+            items, cand, aids, merged, top, logits, p, hist_aids, hist_kinds, ann_rank, len(active)
         )
-        return Result(items, timer.ms, bundle.version, now, len(active), len(cand), explain)
+        return Result(
+            items, timer.ms, bundle.version, now, len(active), len(cand), explain, counters_as_of
+        )
 
     def _explore(
         self,
@@ -416,15 +429,27 @@ class Engine:
         top: NDArray[np.int64],
         logits: NDArray[np.float32],
         p: NDArray[np.float64],
-        att: NDArray[np.float32],
         hist_aids: NDArray[np.int64],
+        hist_kinds: NDArray[np.int64],
         ann_rank: dict[int, tuple[int, float]],
         pool_size: int,
     ) -> dict[str, Any]:
-        """Per shown article: how it got here. Written to Redis after the response."""
+        """Per shown article: how it got here. Written to Redis after the response.
+
+        "Because you read" names the history items whose text is closest to the article's (the
+        ranker's ``pair_hist_cos_*`` inputs), not the ranker's attention weights: on live
+        articles those stay close to uniform (about 1/n each) and barely change with the
+        candidate, so their top two say little. Onboarding picks are labelled as such, since
+        the reader did not read them."""
         c = self.catalog
         rank_of = {int(j): k + 1 for k, j in enumerate(np.argsort(-logits, kind="stable").tolist())}
-        n_hist = min(len(hist_aids), self.bundle.max_hist)
+        n_hist = len(hist_aids)
+        sims = (
+            np.asarray(c.emb_by_aid[aids[merged]], dtype=np.float64)
+            @ np.asarray(c.emb_by_aid[hist_aids], dtype=np.float64).T
+            if n_hist
+            else np.zeros((len(merged), 0))
+        )
         out: dict[str, Any] = {
             "funnel": {
                 "pool": pool_size,
@@ -435,18 +460,19 @@ class Engine:
             },
             "items": {},
         }
-        for it, j in zip(items, merged, strict=True):
+        for k, (it, j) in enumerate(zip(items, merged, strict=True)):
             r = int(cand[j])
             because: list[dict[str, Any]] = []
             if n_hist:
-                w = att[j, :n_hist]
+                w = sims[k]
                 for h in np.argsort(-w, kind="stable")[:2].tolist():
                     hr = c.row_of.get(int(hist_aids[h]))
                     because.append(
                         {
                             "article_id": int(hist_aids[h]),
                             "title": c.titles[hr] if hr is not None else None,
-                            "weight": round(float(w[h]), 4),
+                            "similarity": round(float(w[h]), 4),
+                            "kind": "topic" if int(hist_kinds[h]) == KIND_PSEUDO else "read",
                         }
                     )
             ar = ann_rank.get(r)

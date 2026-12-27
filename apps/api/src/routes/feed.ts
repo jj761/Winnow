@@ -108,6 +108,8 @@ export function feedRoutes(deps: Deps, trending: TrendingCache): Router {
     let timings: Record<string, number> = {};
     let poolSize: number | null = null;
     let nCandidates: number | null = null;
+    let asOf: number | null = null;
+    let countersAsOf: number | null = null;
     let fallback = false;
     try {
       const out = await deps.recsvc.recommend({
@@ -123,6 +125,8 @@ export function feedRoutes(deps: Deps, trending: TrendingCache): Router {
       timings = { ...out.timings_ms };
       poolSize = out.pool_size;
       nCandidates = out.n_candidates;
+      asOf = out.as_of;
+      countersAsOf = out.counters_as_of;
     } catch (err) {
       req.log.warn({ err: String(err) }, 'recsvc failed; serving trending fallback');
       fallback = true;
@@ -149,9 +153,21 @@ export function feedRoutes(deps: Deps, trending: TrendingCache): Router {
     await transaction(deps, async (c) => {
       await c.query(
         `INSERT INTO feed_requests
-           (id, user_id, mode, model_version, timings, fallback, pool_size, n_candidates)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [requestId, user.id, mode, modelVersion, timings, fallback, poolSize, nCandidates],
+           (id, user_id, mode, model_version, timings, fallback, pool_size, n_candidates,
+            as_of, counters_as_of)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, to_timestamp($9), to_timestamp($10))`,
+        [
+          requestId,
+          user.id,
+          mode,
+          modelVersion,
+          timings,
+          fallback,
+          poolSize,
+          nCandidates,
+          asOf,
+          countersAsOf,
+        ],
       );
       if (kept.length === 0) return;
       const values: unknown[] = [];

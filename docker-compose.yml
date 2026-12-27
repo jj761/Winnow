@@ -1,5 +1,5 @@
-# Winnow dev stack: storage, the model server, the featurizer and the ingest worker. api and
-# web are added in M9. Ports bind to localhost only;
+# Winnow dev stack: storage, the model server, the featurizer, the ingest worker, the product API
+# and the web app (http://localhost:8080). Ports bind to localhost only;
 # WINNOW_PG_PORT / WINNOW_REDIS_PORT move them when another stack holds 5432 / 6379.
 name: winnow
 
@@ -84,6 +84,51 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # Applies the API's database migrations, then exits; the services below wait for it.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['pnpm', '--filter', '@winnow/api', 'db:migrate']
+    environment:
+      DATABASE_URL: postgres://winnow:winnow@postgres:5432/winnow
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      # Plain HTTP on localhost, so the session cookie is not marked Secure.
+      NODE_ENV: development
+      DATABASE_URL: postgres://winnow:winnow@postgres:5432/winnow
+      REDIS_URL: redis://redis:6379/0
+      RECSVC_URL: http://recsvc:8000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
+      WEB_ORIGIN: http://localhost:${WINNOW_WEB_PORT:-8080}
+      # Requests arrive through the web container's nginx, which sets X-Forwarded-For.
+      TRUST_PROXY: '1'
+    volumes:
+      - ./results:/app/results:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      recsvc:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '127.0.0.1:${WINNOW_WEB_PORT:-8080}:80'
+    depends_on:
+      - api
 
 volumes:
   pgdata:

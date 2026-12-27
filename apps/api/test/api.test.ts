@@ -175,6 +175,12 @@ describe.skipIf(!servicesUp)('API', () => {
       expect(res.body).toMatchObject({ seeded: 2, seededOk: true, me: { onboarded: true } });
       expect(env.recsvc.onboardCalls).toEqual([{ user_id: uid, topics: TOPICS }]);
       expect((await agent.get('/api/me')).body.topics).toEqual(TOPICS);
+      const seed = await env.deps.db.query(
+        `SELECT seeded_items, extract(epoch FROM seeded_at)::float8 AS seeded_at
+           FROM users WHERE id = $1`,
+        [uid],
+      );
+      expect(seed.rows[0]).toEqual({ seeded_items: ['1', '2'], seeded_at: 1_800_000_000.25 });
     });
 
     it('keeps the topics when recsvc cannot seed', async () => {
@@ -223,7 +229,10 @@ describe.skipIf(!servicesUp)('API', () => {
       expect(call['exclude_ids']).toEqual([]);
 
       const req = await env.deps.db.query(
-        'SELECT user_id, mode, model_version, fallback, pool_size, timings FROM feed_requests WHERE id = $1',
+        `SELECT user_id, mode, model_version, fallback, pool_size, timings,
+                extract(epoch FROM as_of)::float8 AS as_of,
+                extract(epoch FROM counters_as_of)::float8 AS counters_as_of
+           FROM feed_requests WHERE id = $1`,
         [res.body.requestId],
       );
       expect(req.rows[0]).toMatchObject({
@@ -232,6 +241,8 @@ describe.skipIf(!servicesUp)('API', () => {
         model_version: 'test',
         fallback: false,
         pool_size: 30,
+        as_of: 1_800_000_100.5, // recsvc's clock, for the skew check
+        counters_as_of: 1_800_000_097.25,
       });
       const items = await env.deps.db.query(
         'SELECT position, article_id, source, explore, features FROM feed_items WHERE request_id = $1 ORDER BY position',
@@ -558,6 +569,11 @@ describe.skipIf(!servicesUp)('API', () => {
       expect(await streamFor(uid)).toEqual([]);
       expect((await agent.get('/api/me')).status).toBe(200);
       expect((await agent.get('/api/feed')).status).toBe(409);
+      const seed = await env.deps.db.query(
+        'SELECT seeded_items, seeded_at FROM users WHERE id = $1',
+        [uid],
+      );
+      expect(seed.rows[0]).toEqual({ seeded_items: null, seeded_at: null });
     });
   });
 
