@@ -36,9 +36,9 @@ The `.env` file sets the URLs and ports. See `.env.example`.
 
 | Endpoint | What it does |
 |---|---|
-| `POST /recommend` | `{request_id, user_id, n=20, mode: "winnow" \| "baseline", exclude_ids[], topics[]}`. Returns the items (article id, position, source, score, `p_click`, exploration flag and probability), the timings of each stage, the model version and the request time (`as_of`). About 5% of items also carry their raw feature vector, for logging. |
-| `POST /onboard` | `{user_id, topics[]}`. Seeds a new user's pseudo-history with the most clicked active articles of each chosen topic. Does nothing for a user it already knows. |
-| `GET /explain/{request_id}/{article_id}` | Why an article was shown: its source, retrieval rank and cosine, ranker rank, `p_click`, the two history articles with the highest attention weights, how far re-ranking moved it, exploration, and the funnel counts. Stored for 24 hours. |
+| `POST /recommend` | `{request_id, user_id, n=20, mode: "winnow" \| "baseline", exclude_ids[], topics[]}`. Returns the items (article id, position, source, score, `p_click`, exploration flag and probability), the timings of each stage, the model version, the request time (`as_of`) and when the article and category counters behind the features were read (`counters_as_of`, from a copy refreshed every 5 s). About 5% of items (`feature_log_rate`, or the `FEATURE_LOG_RATE` environment variable) also carry their raw feature vector, for logging and the skew check. |
+| `POST /onboard` | `{user_id, topics[]}`. Seeds a new user's pseudo-history with the most clicked active articles of each chosen topic and returns them with the time it stamped them (`as_of`), which the API stores for the skew check. Does nothing for a user it already knows. |
+| `GET /explain/{request_id}/{article_id}` | Why an article was shown: its source, retrieval rank and cosine, ranker rank, `p_click`, the two history articles whose text is closest to it (each marked `read` or `topic`, an onboarding pick), how far re-ranking moved it, exploration, and the funnel counts. Stored for 24 hours. |
 | `GET /health` | Ready when the model is loaded and Redis answers. Also reports catalog and index sizes. |
 | `GET /metrics` | Prometheus metrics: a latency histogram per stage, request and error counts, candidates per request, index and catalog sizes. |
 | `POST /admin/reload` | `{version}`, with `Authorization: Bearer <ADMIN_TOKEN>`. Loads another bundle, recomputes item vectors for every stored article, rebuilds the index and swaps everything at once. |

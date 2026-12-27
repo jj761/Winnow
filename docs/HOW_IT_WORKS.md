@@ -8,13 +8,13 @@ A news app has thousands of fresh articles and one screen. Winnow decides which 
 2. A slower, careful model scores those 500 (**ranking**).
 3. A final pass makes the list varied and fresh, and leaves some room to try new things (**re-ranking**).
 
-The models learn from Microsoft's MIND dataset (millions of real clicks on MSN News). The app then serves today's real news to real people and measures whether they prefer Winnow over a sensible non-personalised feed.
+The models learn from Microsoft's MIND dataset (millions of real clicks on MSN News). The app then serves today's real news, and you can switch between Winnow and a sensible non-personalised feed to compare them.
 
 ## How the repo is organised (M0)
 There are two halves, each with its own package manager.
 
 **Python side** (managed by **uv**, a fast Python package manager):
-- `packages/py/winnow_core`: code that **both** the offline training code **and** the live servers use. Features, text cleaning, re-ranking and interleaving live here, so training and serving can't quietly disagree.
+- `packages/py/winnow_core`: code that **both** the offline training code **and** the live servers use. Features, text cleaning and re-ranking live here, so training and serving can't quietly disagree.
 - `ml/` (package `winnow_ml`): everything offline. Downloading data, training models, evaluating them and exporting them. It also provides the `winnow` command.
 - `services/recsvc`, `services/ingest`, `services/featurizer`: the three live Python services (empty until M7/M8).
 
@@ -107,7 +107,7 @@ Retrieval hands over a few hundred articles; the ranker decides their order. It 
 
 **What it looks at.** For each candidate article: the user's vector and reading history (from the two-tower towers, now fine-tuned), the article's vector and predicted topic, and the as-of features from M3 (how fresh the article is, how often it gets clicked, how much the user reads that topic, how close it is to what they read before).
 
-**Attention to the right part of your history.** A user who reads both football and finance should have their football reading count when the candidate is about football. *Target attention* (from DIN) scores every history item against the candidate and mixes them with those weights. The weights are also what the "Why this?" panel shows: "because you read these".
+**Attention to the right part of your history.** A user who reads both football and finance should have their football reading count when the candidate is about football. *Target attention* (from DIN) scores every history item against the candidate and mixes them with those weights. The plan was for these weights to drive the "Why this?" panel too, but live they turned out close to uniform (see "Explanations that mean something" below), so the panel uses text similarity instead.
 
 **Combining features (DCN-v2).** Some signals only matter together, like a fresh article *and* a topic you read a lot. A cross network multiplies features with each other explicitly, next to an ordinary neural network that learns the rest.
 
@@ -156,7 +156,7 @@ Up to M6 the models only scored MIND's logged impressions. **recsvc** is the ser
 4. It computes the same features the ranker was trained on and scores every candidate.
 5. It diversifies the top 50 and returns 20.
 
-For every item it keeps a short explanation in Redis: where the article came from, its rank at each stage, and which two articles in the user's history the ranker paid most attention to. That is what the "Why this?" panel will show.
+For every item it keeps a short explanation in Redis: where the article came from, its rank at each stage, and which two articles in the user's history are closest to it in text. That is what the "Why this?" panel shows.
 
 **Keeping state up to date.** Every view, click and "not interested" becomes an event on a Redis Stream. The **featurizer** reads the stream and updates the same counters and user histories the offline replay builds, using the same code. Delivery is at least once: an event is acknowledged only after it is applied, and each event id is remembered for two days, so a resent event is never counted twice.
 
@@ -197,7 +197,7 @@ The **API** is the front door. The web app talks only to it, and it talks to eve
 2. **Topics.** You pick at least three topics. The model server uses them to give a brand-new user a short starting history, so the first feed is already roughly yours.
 3. **The feed.** For each page the API asks the model server for 20 articles. If the model server takes longer than 150 ms, or fails, the API serves the day's most clicked articles instead, so a page never hangs. Either way it writes down what was shown and in what order. Later pages skip anything you were already shown.
 4. **What you do.** Views and "not interested" go to the API in small batches. A click goes through a short redirect that records it, then sends you to the publisher's site. The link always comes from the database, never from the address bar, so nobody can use Winnow to bounce people to some other site. Each event is stored in Postgres and passed to the featurizer, which updates your features within seconds. Sending the same event twice changes nothing.
-5. **"Why this?"** For any article in your feed, the API fetches the model server's explanation: where the article came from, how the ranker scored it, and which of your past reads mattered most. Only you can see your own explanations.
+5. **"Why this?"** For any article in your feed, the API fetches the model server's explanation: where the article came from, how the ranker scored it, and which of your past reads it is closest to. Only you can see your own explanations.
 6. **Your data.** "Delete my data" removes everything about you from Postgres and Redis and clears the cookie. "Reset me" wipes your history but keeps you signed in, which is how the demo shows a brand-new user again. A one-time code moves your identity to another device.
 
 There are also guard rails: limits on how fast one user or one network can send requests, a size cap on every request, and an admin view (behind a token) with traffic, fallback rate, latency, ingest health and the model version. The logs record only the method, path and status of each request, never your IP address or cookie.
@@ -232,3 +232,48 @@ One test runs the whole online system the way a reader uses it (`tests/integrati
 4. The reader clicks three food stories through the click redirect, which must send them to the stored link.
 5. Within seconds the featurizer must have added the clicks to the reader's history, raised their affinity for the clicked stories' category, and put the stories in the "seen" filter.
 6. The next feed must not show the clicked stories again, and the ranker must now give food stories a higher predicted click chance, compared with the rest of the page, than it did before the clicks. Counting food stories in the top 10 would not work: the re-ranker allows at most 3 stories of one category in each block of 10.
+7. "Why this?" on a food story must now cite food the reader actually read, and an onboarding pick must never be labelled as reading.
+8. Postgres must hold the clicks too, the featurizer must have nothing pending, and the skew check (below) must pass on every item the stack served.
+
+## Running everything at once
+
+`docker compose up -d --build` starts the whole system: Postgres and Redis, a one-off job that applies the database migrations, the model server, the featurizer, the ingest worker, the API and the web app. The web app is a static bundle served by nginx, which also passes `/api/` and the click redirect `/r/` to the API, so the browser sees one site at http://localhost:8080. Everything listens on localhost only.
+
+## Browser tests
+
+The integration test talks to the API directly. The browser tests (`apps/web/e2e`, run with `pnpm e2e`) click through the real web app with Playwright, on a Pixel 7-sized screen, against the same throwaway stack. They check that:
+
+- a new reader can consent, pick topics and get a feed from the models, with no sideways scrolling anywhere;
+- "Why this?" opens, "Not interested" hides a story, and a headline goes through the click redirect to the publisher's link;
+- the "Popular" switch shows a feed without explanations;
+- "Delete my data" really signs you out;
+- the results, how-it-works and privacy pages fit a phone screen, and an unknown address shows a "not found" page.
+
+## The contract between the services
+
+The API calls the model server over HTTP, and the two are written in different languages. If one side renamed a field, each side's own tests would still pass and the bug would only show up live. So the model server describes every response with typed models, FastAPI turns them into an OpenAPI document (`packages/ts/shared/recsvc.openapi.json`), and a generator turns that into TypeScript types (`recsvc.gen.ts`). The API's client is checked against those types when it compiles. Two tests fail when the committed files are out of date: one on the Python side, one on the TypeScript side. `pnpm gen:types` regenerates both.
+
+## The skew check
+
+"Training/serving skew" is when the features a model sees live differ from the ones it was trained on, usually because two pieces of code compute them. Winnow shares one implementation, but sharing code is not proof. The skew check is the proof.
+
+The model server returns the raw features of about 5% of the items it serves, and the API stores them with the page, together with two times: the model server's clock for that page, and when the copy of the article counters it read was taken (it refreshes that copy every 5 seconds, so it does not read hundreds of counters on every request). `winnow-ops skew-check` then rebuilds every one of those features from Postgres alone: it replays each logged view, click and "not interested", and each reader's onboarding picks, with the same code the offline training tables use. The reader's own state is replayed up to the page's time and the article counters up to the copy's time. It compares the two value by value. It passes when at least 99.9% match (within one part in a million), and the result appears on the admin page.
+
+The first run on the integration stack failed, which is what the check is for: 4% of the values, all article click rates on the page right after the clicks, did not match. The replay had assumed the counters were current, but the model server's copy was up to 5 seconds old and had not seen the clicks yet. Logging the copy's time made the replay exact again without hiding anything else.
+
+Two things can still make a few values differ, and the check is there to make them visible:
+
+- the featurizer applies an event a fraction of a second after it is logged;
+- the global article counters keep the views and clicks of readers who later deleted their data, while the replay no longer has their events.
+
+A test serves pages from the real model server code, with a counter copy refreshed every few minutes of simulated time, logs them the way the API does and checks that the replay matches every value exactly. It also checks that one changed value is caught and named, and that a replay which ignores the copy's time does not match.
+
+## Explanations that mean something
+
+"Why this?" was meant to show the two past reads the ranker's attention weighed most. A probe on live articles found those weights almost flat: with nine stories in the history each got between 0.095 and 0.125, about one ninth, and they barely changed from one candidate to the next. Their "top two" was close to random, which is why the explanations kept naming the onboarding picks even after a reader had clicked something else. This matches the offline result that attention adds only about 0.005 nDCG@10.
+
+The panel now names the two history stories whose text is closest to the recommended one. That closeness is itself a ranker input (the history-similarity features), so the explanation still describes something the model uses. In the same probe, for food stories the closest item was one of the reader's three food clicks 70% of the time, against 16% for car stories. Onboarding picks are labelled "a pick for your topics", because the reader never read them.
+
+## Cleaning up
+
+`winnow-ops purge-live` deletes everything collected live: every reader with their events, feed logs and device codes, every ingested article and its vectors, and all Redis state. Feed definitions, model versions and past skew-check results stay, since they hold nothing about readers. Without `--yes` it only counts what would be deleted.
