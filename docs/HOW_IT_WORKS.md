@@ -189,6 +189,19 @@ On the first run, 178 feeds gave almost 3,000 articles in three minutes. Over a 
 
 The test run also found one bug in the model server. When new articles arrived at the very moment it was reading its article list, it could see the list half updated. Now new articles go into a copy of the list, and the copy replaces the old one all at once.
 
+## M9 — The product API
+
+The **API** is the front door. The web app talks only to it, and it talks to everything else: Postgres, Redis and the model server.
+
+1. **Consent first.** Nothing is stored until you agree to the consent text and confirm you are 18 or over. Then the API creates an anonymous user and gives your browser a cookie with a random id. There are no accounts, names or emails.
+2. **Topics.** You pick at least three topics. The model server uses them to give a brand-new user a short starting history, so the first feed is already roughly yours.
+3. **The feed.** For each page the API asks the model server for 20 articles. If the model server takes longer than 150 ms, or fails, the API serves the day's most clicked articles instead, so a page never hangs. Either way it writes down what was shown and in what order. Later pages skip anything you were already shown.
+4. **What you do.** Views and "not interested" go to the API in small batches. A click goes through a short redirect that records it, then sends you to the publisher's site. The link always comes from the database, never from the address bar, so nobody can use Winnow to bounce people to some other site. Each event is stored in Postgres and passed to the featurizer, which updates your features within seconds. Sending the same event twice changes nothing.
+5. **"Why this?"** For any article in your feed, the API fetches the model server's explanation: where the article came from, how the ranker scored it, and which of your past reads mattered most. Only you can see your own explanations.
+6. **Your data.** "Delete my data" removes everything about you from Postgres and Redis and clears the cookie. "Reset me" wipes your history but keeps you signed in, which is how the demo shows a brand-new user again. A one-time code moves your identity to another device.
+
+There are also guard rails: limits on how fast one user or one network can send requests, a size cap on every request, and an admin view (behind a token) with traffic, fallback rate, latency, ingest health and the model version. The logs record only the method, path and status of each request, never your IP address or cookie.
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).

@@ -1,4 +1,4 @@
-# Serving: recsvc and the featurizer
+# Serving: recsvc, the featurizer, ingest and the API
 
 Three Python services turn the exported model bundle (`models/<version>/`) into live feeds.
 
@@ -158,3 +158,29 @@ The worker exports metrics on port 8002: fetches by result, new articles, near-d
 - The 4 misses: a gas supply deal as `autos`, a podcast round-up as `video`, a national stockpiling advisory as `finance`, and a personal-finance column as `news`. All four had low confidence (0.45–0.70).
 - MIND has no separate science or technology category. Those stories are `news` with the subcategory `newsscienceandtechnology`.
 - Subcategories are often `other`, because the classifier knows only MIND's 60 most common ones.
+
+## Product API (M9, port 4000)
+
+Express 5 in `apps/api`. Run it with `pnpm --filter @winnow/api dev` (reads the repository's `.env`). Errors are always `{error: {code, message}}`.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/health` | Postgres, Redis and recsvc. 200 with `ok` or `degraded` (recsvc down), 503 when Postgres or Redis is down. |
+| `GET /api/topics` | The onboarding topics from `config/topics.yaml`. |
+| `POST /api/session` | `{consentVersion, ageConfirmed: true}`. Creates the anonymous user and sets the cookie; returns the existing user if the cookie is already valid. |
+| `GET /api/me` · `PUT /api/me/topics` | The current user; change topics. |
+| `POST /api/onboarding` | `{topics}` (at least 3). Saves them and asks recsvc to seed a starting history. |
+| `GET /api/feed?page=&mode=` | One page of 20 cards. `mode` is `winnow` (default) or `baseline`. Logs `feed_requests` and `feed_items`. Falls back to trending after 150 ms. |
+| `POST /api/events` | `{v: "v1", events: [...]}`, up to 100 views, "not interested" or returns. Stored once per event id, then streamed to the featurizer. |
+| `GET /r/:articleId?req=&pos=` | Logs the click and redirects to the article's stored URL (http or https only). |
+| `GET /api/explain/:requestId/:articleId` | recsvc's explanation, for the user who received that feed. |
+| `POST /api/device-code` · `POST /api/device-code/claim` | Move the identity to another device with a one-time code. |
+| `POST /api/me/reset` | Forget history and topics, keep the session. |
+| `DELETE /api/me` | Delete all of the user's data in Postgres and Redis, and the cookie. |
+| `GET /api/results` | Offline result files plus live aggregates (counts, click rate by mode). |
+| `GET /api/admin/overview` · `/users` · `/feeds`, `POST /api/admin/users/:id/demo` | Dashboard data. Needs `Authorization: Bearer <ADMIN_TOKEN>`. |
+
+**Limits:** 60 feed requests and 300 events a minute per user, 1,200 requests a minute per IP, 10 device-code claims a minute per IP, 100 KB per request body.
+
+**Tests** (`pnpm --filter @winnow/api test`) run against the test database and the test Redis named by `PG_TEST_URL` and `REDIS_TEST_URL` (from `.env`), with a fake recsvc. They skip when those are unreachable, or fail when `WINNOW_REQUIRE_SERVICES=1`.
+

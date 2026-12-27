@@ -1,0 +1,17 @@
+# Onboarding topics. Each id must be a category the model bundle knows (the classes of
+# category_clf.joblib), because recsvc seeds a new user's history from these categories.
+# kids and video are left out: live feeds almost never produce them.
+topics:
+  - { id: news, label: News }
+  - { id: sports, label: Sports }
+  - { id: finance, label: Money and business }
+  - { id: entertainment, label: Entertainment }
+  - { id: lifestyle, label: Lifestyle }
+  - { id: health, label: Health }
+  - { id: foodanddrink, label: Food and drink }
+  - { id: travel, label: Travel }
+  - { id: autos, label: Cars }
+  - { id: movies, label: Movies }
+  - { id: music, label: Music }
+  - { id: tv, label: TV }
+  - { id: weather, label: Weather }
