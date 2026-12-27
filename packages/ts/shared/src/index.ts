@@ -101,7 +101,7 @@ export interface FeedCard {
   publishedAt: string | null;
   /** The click-logging redirect, `/r/:articleId?req=&pos=`. */
   href: string;
-  /** Where the candidate came from: ann, fresh, trending, explore, popular or fallback. */
+  /** Where the candidate came from: ann, fresh, trending, explore, baseline or fallback. */
   candidateSource: string;
   explore: boolean;
 }

@@ -1,0 +1,100 @@
+@import 'tailwindcss';
+
+/* One palette, two schemes. System fonts only: the app loads nothing from third parties. */
+@theme {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Iowan Old Style', 'Charter', 'Source Serif Pro', Georgia, Cambria, serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+
+  --color-paper: #f6f3ec;
+  --color-card: #fffdf8;
+  --color-ink: #1c1d1a;
+  --color-muted: #66675f;
+  --color-line: #e3dfd3;
+  --color-accent: #1d5c47;
+  --color-accent-soft: #dcebe3;
+  --color-warn: #8a4b12;
+  --color-warn-soft: #f6e6d2;
+  --color-danger: #9b2c22;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #141512;
+    --color-card: #1c1e1a;
+    --color-ink: #ecebe4;
+    --color-muted: #9e9f95;
+    --color-line: #2e302a;
+    --color-accent: #7cc4a5;
+    --color-accent-soft: #1f3a2f;
+    --color-warn: #e4b27a;
+    --color-warn-soft: #3a2a18;
+    --color-danger: #f08a7e;
+  }
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Chart roles (categorical slots 1-3 of the validated reference palette, both modes). */
+.viz {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --viz-grid: #e3dfd3;
+  --viz-muted: #c4beae;
+  --viz-axis: #66675f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz {
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --viz-grid: #2e302a;
+    --viz-muted: #55584f;
+    --viz-axis: #9e9f95;
+  }
+}

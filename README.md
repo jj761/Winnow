@@ -2,7 +2,7 @@
 
 A two-stage news recommender: two-tower retrieval with approximate nearest-neighbour search, a deep ranker, and a re-ranker for diversity and exploration. The models are trained and evaluated offline on Microsoft's [MIND](https://msnews.github.io/) dataset, then served live with real-time features.
 
-> **Status:** early development. The data pipeline, evaluation metrics and text embeddings are done; the models, serving stack and web app are being built milestone by milestone (see `docs/DECISIONS.md`).
+> **Status:** nearly complete. The data pipeline, evaluation metrics and text embeddings are done; the models, serving stack, product API and web app are built; the remaining work is end-to-end tests and the write-up (see `docs/DECISIONS.md`).
 
 ## Features
 

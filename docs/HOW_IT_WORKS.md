@@ -202,6 +202,19 @@ The **API** is the front door. The web app talks only to it, and it talks to eve
 
 There are also guard rails: limits on how fast one user or one network can send requests, a size cap on every request, and an admin view (behind a token) with traffic, fallback rate, latency, ingest health and the model version. The logs record only the method, path and status of each request, never your IP address or cookie.
 
+## M9 — The web app
+
+The **web app** (`apps/web`) is what a reader sees. It is a small React app that only talks to the API.
+
+1. **The gate.** On first visit it shows the consent screen. After that it asks for topics, and only then shows the feed. Nothing is sent to the API before you agree.
+2. **The feed.** Cards load 20 at a time as you scroll. A switch at the top changes between "For you" (the full pipeline) and "Popular" (the popularity baseline), so the difference is easy to see side by side. If the API had to fall back to popular stories, the page says so.
+3. **What counts as a view.** A card counts as viewed once at least half of it has been on screen for a second, once per page. Scrolling quickly past a card does not count. Views and "not interested" are sent in small batches, and any batch still waiting is sent when you leave or hide the tab. If a batch fails it is kept and sent again later with the same ids, so the API can drop duplicates.
+4. **Time away.** When you open a story and come back within 30 minutes, the app records roughly how long you were gone. A quick bounce back says something different from a long read.
+5. **"Why this?"** opens a panel with the page's funnel (live articles, then candidates, then the ranker, then re-ranking, then the 20 shown), how long each step took, and this story's own path: where it was found, its rank before and after the ranker, the predicted click chance, and which of your past reads it is most like.
+6. **Results** shows the offline test numbers as charts, each with a table view, plus live totals. **How it works** explains the steps in plain words. **Settings** lets you change topics, get a code for another device, reset or delete your data. An admin page behind a token shows traffic, latency and pipeline health.
+
+The charts and the admin page load only when opened, so the feed stays quick to load on a phone.
+
 ## The two "green" gates
 Before every commit, two commands must pass:
 - `uv run winnow check`: Python style (ruff), types (pyright) and tests (pytest).
