@@ -33,9 +33,45 @@ interface Served {
   features: Record<string, number | null> | null;
 }
 
+/** The re-ranker's category cap (config/rerank.yaml), applied to the fallback page too. */
+export const CAP_PER_BLOCK = 3;
+export const CAP_BLOCK = 10;
+
+export interface Ranked {
+  id: number;
+  category: string | null;
+}
+
+/**
+ * The first `n` of `ranked` (best first) with at most `cap` of one category in each block of
+ * `block` positions: each position takes the best remaining item whose category has room, and
+ * only when none has room the best remaining one (the re-ranker's relaxation). Unknown
+ * categories are not capped.
+ */
+export function capPerBlock(
+  ranked: Ranked[],
+  n: number,
+  cap = CAP_PER_BLOCK,
+  block = CAP_BLOCK,
+): number[] {
+  const left = [...ranked];
+  const out: number[] = [];
+  let counts = new Map<string, number>();
+  while (out.length < n && left.length > 0) {
+    if (out.length % block === 0) counts = new Map();
+    let k = left.findIndex((r) => r.category === null || (counts.get(r.category) ?? 0) < cap);
+    if (k < 0) k = 0;
+    const [pick] = left.splice(k, 1);
+    if (pick === undefined) break;
+    out.push(pick.id);
+    if (pick.category !== null) counts.set(pick.category, (counts.get(pick.category) ?? 0) + 1);
+  }
+  return out;
+}
+
 /** The most clicked live articles of the last day, newest first among ties; cached 60 s. */
 export class TrendingCache {
-  private ids: number[] = [];
+  private ids: Ranked[] = [];
   private at = 0;
 
   constructor(
@@ -43,10 +79,10 @@ export class TrendingCache {
     private readonly ttlMs = 60_000,
   ) {}
 
-  async get(): Promise<number[]> {
+  async get(): Promise<Ranked[]> {
     if (Date.now() - this.at < this.ttlMs && this.ids.length > 0) return this.ids;
-    const { rows } = await this.deps.db.query<{ id: string }>(
-      `SELECT a.id
+    const { rows } = await this.deps.db.query<{ id: string; category: string | null }>(
+      `SELECT a.id, a.category
          FROM articles a
          LEFT JOIN (
            SELECT article_id, count(*) AS clicks FROM events
@@ -57,7 +93,7 @@ export class TrendingCache {
         ORDER BY coalesce(c.clicks, 0) DESC, a.first_ingested_at DESC
         LIMIT 500`,
     );
-    this.ids = rows.map((r) => Number(r.id));
+    this.ids = rows.map((r) => ({ id: Number(r.id), category: r.category }));
     this.at = Date.now();
     return this.ids;
   }
@@ -146,19 +182,19 @@ export function feedRoutes(deps: Deps, trending: TrendingCache): Router {
       req.log.warn({ err: String(err) }, 'recsvc failed; serving trending fallback');
       fallback = true;
       const skip = new Set([...exclude, ...(await readerFilter(deps, user.id))]);
-      served = (await trending.get())
-        .filter((id) => !skip.has(id))
-        .slice(0, n)
-        .map((articleId, position) => ({
-          articleId,
-          position,
-          source: 'fallback',
-          score: null,
-          pClick: null,
-          explore: false,
-          exploreProb: null,
-          features: null,
-        }));
+      served = capPerBlock(
+        (await trending.get()).filter((r) => !skip.has(r.id)),
+        n,
+      ).map((articleId, position) => ({
+        articleId,
+        position,
+        source: 'fallback',
+        score: null,
+        pClick: null,
+        explore: false,
+        exploreProb: null,
+        features: null,
+      }));
     }
 
     const cards = await loadCards(deps, served);

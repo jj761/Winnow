@@ -4,13 +4,18 @@ Winnow mode, per request (stage names are the timing keys):
 
 1. ``state``: user state, the seen and hidden sets (Redis).
 2. ``user_tower``: the retrieval user vector from the newest history items.
-3. ``candidates``: HNSW top ``ann`` + the ``fresh`` newest + the ``trending`` list, minus
-   articles that are inactive, already in the history, seen in 24 h, hidden or excluded.
+3. ``candidates``: HNSW top ``ann`` + for each of the reader's ``topics_max`` main history
+   topics, its best ``topic`` articles by the same retrieval score + the ``fresh`` newest + the
+   ``trending`` list, minus articles that are inactive, already in the history, seen in 24 h,
+   hidden or excluded. One user vector favours the reader's biggest topic; the per-topic
+   quota keeps a smaller chosen topic in the pool.
 4. ``features``: the shared as-of feature code, then the ranker's standardization.
 5. ``ranker``: one ONNX batch, calibrated to P(click).
 6. ``rerank``: the top ``rerank_top`` by score go through dedupe + MMR with the category cap,
-   then exploration fills positions 4 and 9 of each block of 10 with fresh articles (Thompson
-   sampling; the selection probability is returned for off-policy use).
+   with the best few of each category below them as a reserve that keeps the cap when the top
+   is all one topic. Then exploration fills positions 4 and 9 of each block of 10 with fresh
+   articles, at most one per category (Thompson sampling; the selection probability is
+   returned for off-policy use), and the cap is checked again.
 
 Baseline mode ranks active articles by ``0.6 * 24 h CTR percentile + 0.4 * freshness`` (70% from
 the user's topics, 30% from everything), then the same dedupe and category cap.
@@ -64,8 +69,9 @@ from winnow_recsvc.config import ServingConfig
 from winnow_recsvc.store import RequestStore, ServingStore
 
 STAGES = ("state", "user_tower", "candidates", "features", "ranker", "rerank")
-SRC_ANN, SRC_FRESH, SRC_TRENDING, SRC_EXPLORE, SRC_BASELINE = (
+SRC_ANN, SRC_TOPIC, SRC_FRESH, SRC_TRENDING, SRC_EXPLORE, SRC_BASELINE = (
     "ann",
+    "topic",
     "fresh",
     "trending",
     "explore",
@@ -322,6 +328,8 @@ class Engine:
                 if r in active_set and int(c.ids[r]) not in blocked and r not in source:
                     source[r] = SRC_ANN
                     taken += 1
+            for r in self._topic_candidates(u, active, hist_rows, blocked, source):
+                source[r] = SRC_TOPIC
             for src, extra in (
                 (SRC_FRESH, c.newest(active, cfg.fresh + len(blocked))),
                 (SRC_TRENDING, self.trending),
@@ -356,9 +364,22 @@ class Engine:
             p = bundle.p_click(logits)
 
         with timer.stage("rerank"):
-            top = np.argsort(-logits, kind="stable")[: cfg.rerank_top]
-            order = top[
-                rerank(logits[top], c.text_emb[cand[top]], c.cat[cand[top]], self.rerank_cfg, n=n)
+            by_score = np.argsort(-logits, kind="stable")
+            top = by_score[: cfg.rerank_top]
+            # Ranked items past n are spares: exploration pushes some down, and the cap check
+            # after it swaps them in.
+            n_rank = n + cfg.block
+            pool = np.concatenate([top, self._reserve(by_score[cfg.rerank_top :], cand, n_rank)])
+            spare = np.arange(len(pool)) >= len(top)
+            order = pool[
+                rerank(
+                    logits[pool],
+                    c.text_emb[cand[pool]],
+                    c.cat[cand[pool]],
+                    self.rerank_cfg,
+                    n=n_rank,
+                    reserve=spare,
+                )
             ]
             picks: list[int] = []
             probs: dict[int, float] = {}
@@ -429,9 +450,61 @@ class Engine:
         idx = np.array(pool)
         a, bb = beta_params(clicks[idx], views[idx], cat_ctr[idx])
         with self.rng_lock:
-            chosen = thompson_picks(a, bb, n_slots, self.rng)
+            # One pick per category: the topics that publish most would take every slot.
+            chosen = thompson_picks(a, bb, n_slots, self.rng, groups=c.cat[cand[idx]])
         picks = [int(idx[k]) for k, _ in chosen]
         return picks, {int(idx[k]): prob for k, prob in chosen}
+
+    def _topic_candidates(
+        self,
+        u: NDArray[np.floating],
+        active: NDArray[np.int64],
+        hist_rows: NDArray[np.int64],
+        blocked: set[int],
+        taken: dict[int, str],
+    ) -> list[int]:
+        """Rows of the best ``topic`` active articles of each of the reader's ``topics_max``
+        most frequent history topics (onboarding picks included), by the retrieval score."""
+        cfg, c = self.cfg, self.catalog
+        if cfg.topic <= 0 or len(hist_rows) == 0 or len(active) == 0:
+            return []
+        hist_cats = c.cat[hist_rows]
+        codes, counts = np.unique(hist_cats[hist_cats >= 0], return_counts=True)
+        if len(codes) == 0:
+            return []
+        ranked_codes = codes[np.argsort(-counts, kind="stable")][: cfg.topics_max]
+        active_cats = c.cat[active]
+        out: list[int] = []
+        for code in ranked_codes.tolist():
+            rows = active[active_cats == code]
+            if len(rows) == 0:
+                continue
+            score = c.tt_vec[rows].astype(np.float64) @ np.asarray(u, dtype=np.float64)
+            added = 0
+            for r in rows[np.argsort(-score, kind="stable")].tolist():
+                if added >= cfg.topic:
+                    break
+                if int(c.ids[r]) not in blocked and r not in taken:
+                    out.append(r)
+                    added += 1
+        return out
+
+    def _reserve(
+        self, rest: NDArray[np.int64], cand: NDArray[np.int64], n: int
+    ) -> NDArray[np.int64]:
+        """From candidates below the re-rank pool (``rest``, best first), the best few of each
+        category: enough to fill its cap in every block of an ``n``-item page."""
+        if len(rest) == 0:
+            return rest
+        per_cat = self.cfg.cap * math.ceil(n / self.cfg.block)
+        cats = self.catalog.cat[cand[rest]]
+        seen: dict[int, int] = {}
+        keep: list[int] = []
+        for k, code in enumerate(cats.tolist()):
+            if seen.get(code, 0) < per_cat:
+                seen[code] = seen.get(code, 0) + 1
+                keep.append(k)
+        return rest[np.array(keep, dtype=np.int64)]
 
     def _explain(
         self,

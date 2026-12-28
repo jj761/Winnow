@@ -220,6 +220,67 @@ def test_category_cap_holds_with_exploration_merged_in(engine: Engine) -> None:
         assert all(it.position % 10 in EXPLORE_SLOTS for it in res.items if it.explore)
 
 
+def test_a_one_topic_ranking_still_gives_a_mixed_page(engine: Engine) -> None:
+    """A reader who clicked one topic can get a re-rank pool of nothing else. The reserve from
+    lower-ranked candidates keeps the cap; exploration takes each category at most once."""
+    some_traffic(engine)
+    cats = engine.catalog.cat
+    big = int(np.bincount(cats).argmax())
+    store = RedisStateStore(engine.r)
+    mine = [int(a) for a in engine.catalog.ids if int(cats[engine.catalog.row_of[int(a)]]) == big]
+    for k, aid in enumerate(mine[:6]):
+        apply_event(store, Event("click", "fan", aid, NOW - 600 + k))
+    engine.store.refresh_cache(NOW)
+    eng = make_engine(engine.bundle, engine.r, rerank_top=10)  # a pool of about one topic
+    res = eng.recommend("fan", 20, now=NOW)
+    page = [int(cats[engine.catalog.row_of[it.article_id]]) for it in res.items]
+    for b in range(0, 20, 10):
+        assert np.bincount([c for c in page[b : b + 10] if c >= 0]).max() <= 3, page
+    explored = [c for c, it in zip(page, res.items, strict=True) if it.explore and c >= 0]
+    assert len(explored) == len(set(explored))
+
+
+def test_every_history_topic_gets_candidates(engine: Engine) -> None:
+    """One user vector leans to the reader's biggest topic; the per-topic quota keeps a smaller
+    history topic in the candidate pool, labelled as such."""
+    cats = engine.catalog.cat
+    counts = np.bincount(cats)
+    big = int(counts.argmax())
+    small = int(
+        min(
+            (k for k in range(len(counts)) if k != big and counts[k] >= 10), key=lambda k: counts[k]
+        )
+    )
+    rows_of = {code: [r for r in range(len(cats)) if int(cats[r]) == code] for code in (big, small)}
+    store = RedisStateStore(engine.r)
+    history = [int(engine.catalog.ids[r]) for r in rows_of[big][:8] + rows_of[small][:1]]
+    for k, aid in enumerate(history):
+        apply_event(store, Event("click", "mixed", aid, NOW - 600 + k))
+
+    def small_candidates(eng: Engine) -> tuple[int, int]:
+        seen: dict[str, Any] = {}
+        real = eng.bundle.rank
+
+        def spy(*args: Any) -> Any:
+            seen["cats"] = np.asarray(args[4])
+            return real(*args)
+
+        eng.bundle.rank = spy  # type: ignore[method-assign]
+        try:
+            res = eng.recommend("mixed", 10, now=NOW)
+        finally:
+            eng.bundle.rank = real  # type: ignore[method-assign]
+        topic_items = sum(it.source == "topic" for it in res.items)
+        return int(np.count_nonzero(seen["cats"] == small)), topic_items
+
+    tight = {"ann": 30, "fresh": 0, "trending": 0, "explore": False}
+    without, _ = small_candidates(make_engine(engine.bundle, engine.r, topic=0, **tight))
+    with_quota, _ = small_candidates(make_engine(engine.bundle, engine.r, topic=20, **tight))
+    active = len(rows_of[small]) - 1  # one is in the history
+    assert with_quota >= min(20, active)
+    assert with_quota > without
+
+
 def test_warm_up_serves_feeds_and_leaves_no_state(engine: Engine) -> None:
     some_traffic(engine)
     before = {k: engine.r.type(k) for k in engine.r.scan_iter()}

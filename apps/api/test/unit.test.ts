@@ -7,6 +7,7 @@ import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { loadTopics, type Deps } from '../src/deps.js';
 import { RateLimiter } from '../src/ratelimit.js';
+import { capPerBlock } from '../src/routes/feed.js';
 import { createRecsvc } from '../src/recsvc.js';
 
 const baseEnv = {
@@ -104,5 +105,32 @@ describe('app without services', () => {
     expect(res.status).toBe(503);
     expect(res.body).toMatchObject({ status: 'down', db: false, redis: false, recsvc: false });
     deps.limiter.close();
+  });
+});
+
+describe('fallback category cap', () => {
+  const r = (id: number, category: string | null) => ({ id, category });
+
+  it('keeps at most 3 of one topic in each block of 10, best first', () => {
+    // Trending order: twelve news stories first, then a few of other topics.
+    const ranked = [
+      ...Array.from({ length: 12 }, (_, i) => r(i, 'news')),
+      ...['sports', 'finance', 'travel', 'autos', 'health', 'tv', 'movies'].map((c, i) =>
+        r(100 + i, c),
+      ),
+    ];
+    const ids = capPerBlock(ranked, 10);
+    expect(ids.slice(0, 3)).toEqual([0, 1, 2]);
+    expect(ids.slice(3)).toEqual([100, 101, 102, 103, 104, 105, 106]);
+    const next = capPerBlock(ranked, 20);
+    expect(next.slice(10, 13)).toEqual([3, 4, 5]); // the cap starts again in block 2
+  });
+
+  it('relaxes only when nothing has room, and never caps an unknown topic', () => {
+    const news = Array.from({ length: 6 }, (_, i) => r(i, 'news'));
+    expect(capPerBlock(news, 5)).toEqual([0, 1, 2, 3, 4]);
+    const unknown = Array.from({ length: 5 }, (_, i) => r(i, null));
+    expect(capPerBlock([...unknown, r(9, 'news')], 6)).toEqual([0, 1, 2, 3, 4, 9]);
+    expect(capPerBlock([], 10)).toEqual([]);
   });
 });

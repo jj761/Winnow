@@ -233,3 +233,77 @@ def test_thompson_picks_are_distinct_with_valid_probabilities() -> None:
     mean_prob = float(np.mean([p for i, p in first if i == 0]))
     assert abs(freq - mean_prob) < 0.08  # the estimate tracks the real choice rate
     assert len(thompson_picks(a, b, 10, rng)) == 5
+
+
+# --- reserve and grouped exploration ----------------------------------------------------------
+
+
+def test_reserve_keeps_the_cap_when_the_pool_is_one_category() -> None:
+    """The main pool is all one category; the reserve holds lower-scored items of others. They
+    fill the cap's gaps instead of the cap being relaxed, in score order within the reserve."""
+    pool = 12
+    scores = np.concatenate([np.linspace(1.0, 0.5, pool), np.linspace(0.4, 0.0, 18)])
+    cats = np.array([0] * pool + [1, 2, 3] * 6)  # cap x blocks of each, as serving keeps
+    reserve = np.arange(len(scores)) >= pool
+    order = mmr_order(
+        scores,
+        random_unit(len(scores), 8, 1),
+        cats,
+        lam=1.0,
+        n=20,
+        cap=3,
+        block=10,
+        reserve=reserve,
+    )
+    for b in (0, 10):
+        assert np.bincount(cats[order[b : b + 10]]).max() <= 3, cats[order]
+    assert order[:3].tolist() == [0, 1, 2]  # the pool still leads
+    assert order[3] == pool  # then the best reserve item
+    # Without the reserve the same pool relaxes the cap.
+    plain = mmr_order(scores[:pool], random_unit(pool, 8, 1), cats[:pool], lam=1.0, cap=3)
+    assert np.bincount(cats[plain[:10]]).max() == 10
+
+
+def test_an_unused_reserve_changes_nothing() -> None:
+    m, extra = 30, 10
+    rng = np.random.default_rng(4)
+    scores = np.concatenate([rng.uniform(0.5, 1.0, m), rng.uniform(0.0, 0.4, extra)])
+    cats = rng.integers(0, 8, m + extra)
+    emb = random_unit(m + extra, 8, 2)
+    reserve = np.arange(m + extra) >= m
+    with_reserve = mmr_order(scores, emb, cats, lam=0.6, n=10, reserve=reserve)
+    without = mmr_order(scores[:m], emb[:m], cats[:m], lam=0.6, n=10)
+    if not reserve[with_reserve].any():  # eight categories: the pool fits the cap
+        assert with_reserve.tolist() == without.tolist()
+    else:
+        pytest.fail("the reserve was used although the pool fits the cap")
+
+
+def test_rerank_maps_the_reserve_through_dedupe() -> None:
+    scores = np.array([1.0, 0.9, 0.8, 0.7, 0.2, 0.1])
+    emb = random_unit(6, 8, 5)
+    emb[1] = emb[0]  # a duplicate in the pool
+    cats = np.array([0, 0, 0, 0, 1, 2])
+    reserve = np.array([False, False, False, False, True, True])
+    cfg = RerankConfig(lam=1.0, cap=2, block=10)
+    order = rerank(scores, emb, cats, cfg, reserve=reserve)
+    assert 1 not in order.tolist()
+    assert order.tolist()[:3] == [0, 2, 4]  # two of category 0, then the reserve
+
+
+def test_grouped_thompson_picks_one_per_category() -> None:
+    from winnow_core.rerank.explore import thompson_picks
+
+    rng = np.random.default_rng(9)
+    a = np.array([30.0, 29.0, 28.0, 2.0, 2.0, 2.0, 2.0])
+    b = np.array([70.0, 71.0, 72.0, 98.0, 98.0, 98.0, 98.0])
+    groups = np.array([0, 0, 0, 1, 2, -1, -1])  # the strong items share category 0
+    for _ in range(30):
+        picks = thompson_picks(a, b, 4, rng, groups=groups)
+        idx = [i for i, _ in picks]
+        known = [int(groups[i]) for i in idx if groups[i] >= 0]
+        assert len(known) == len(set(known))
+        assert sum(groups[i] == 0 for i in idx) == 1
+        assert all(0.0 < p <= 1.0 for _, p in picks)
+    # Unknown categories are not grouped, and picks stop when nothing is left.
+    assert len(thompson_picks(a, b, 10, rng, groups=groups)) == 5

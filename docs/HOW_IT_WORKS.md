@@ -152,9 +152,11 @@ Up to M6 the models only scored MIND's logged impressions. **recsvc** is the ser
 
 1. It reads the user's state from Redis in a single round trip.
 2. It turns their recent reading into a vector.
-3. It collects about 500 candidates: the nearest articles in the HNSW index, the newest articles, and the trending ones.
+3. It collects about 500 to 600 candidates: the nearest articles in the HNSW index, the best 20 of each of the reader's main topics by the same score, the newest articles, and the trending ones.
 4. It computes the same features the ranker was trained on and scores every candidate.
 5. It diversifies the top 50 and returns 20.
+
+**Keeping every topic in the feed.** A first live demo showed two gaps. A reader who chose money, travel and cars never saw a car story: one user vector leans to the biggest topic, and only 6 of 500 candidates were car stories (the ranker placed them well when they got in). So each topic in the reader's history (onboarding picks count) now gets its own 20 candidates. And after three sports clicks, 49 of the ranker's top 50 were sports, so the category cap had nothing to choose from and gave way: pages were 15 to 17 sports stories of 20. Now the best few stories of each category below the top 50 wait in reserve, and the re-ranker takes one only when nothing in the top 50 fits the cap. With both changes the same reader got at most 3 sports stories in each 10, with money, travel and cars back on every page. Exploration also takes at most one story per category on a page, since the topics that publish the most fresh stories (sports) otherwise took almost every exploration slot. The trending fallback, used when the model server misses its deadline, keeps the same cap (it had served 6 or 7 news stories in a block of 10).
 
 For every item it keeps a short explanation in Redis: where the article came from, its rank at each stage, and which two articles in the user's history are closest to it in text. That is what the "Why this?" panel shows.
 

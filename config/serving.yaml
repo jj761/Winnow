@@ -6,6 +6,8 @@ candidates:
   ann: 400
   fresh: 50
   trending: 50
+  topic: 20 # per topic, for the reader's 6 most frequent history topics (picks included)
+  topics_max: 6
 active_hours: 72 # articles older than this leave the index
 catalog_days: 30 # articles kept in memory so older histories still resolve
 hnsw:

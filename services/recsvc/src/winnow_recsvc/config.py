@@ -42,6 +42,8 @@ class ServingConfig:
     ann: int = 400
     fresh: int = 50
     trending: int = 50
+    topic: int = 20
+    topics_max: int = 6
     active_hours: float = 72.0
     catalog_days: float = 30.0
     hnsw_m: int = 32
@@ -72,6 +74,8 @@ class ServingConfig:
             ann=int(cand.get("ann", 400)),
             fresh=int(cand.get("fresh", 50)),
             trending=int(cand.get("trending", 50)),
+            topic=int(cand.get("topic", 20)),
+            topics_max=int(cand.get("topics_max", 6)),
             active_hours=float(s.get("active_hours", 72)),
             catalog_days=float(s.get("catalog_days", 30)),
             hnsw_m=int(hnsw.get("m", 32)),

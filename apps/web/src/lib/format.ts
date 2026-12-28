@@ -33,6 +33,7 @@ export function ago(iso: string | null, now = Date.now()): string {
 
 export const SOURCE_LABELS: Record<string, string> = {
   ann: 'Similar to what you read',
+  topic: 'From one of your topics',
   fresh: 'Just published',
   trending: 'Popular with readers now',
   explore: "Fresh story we're trying",

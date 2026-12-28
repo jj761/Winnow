@@ -50,10 +50,10 @@ The featurizer exports its own metrics on port 8001: events applied, duplicates 
 
 1. **State.** One Redis round trip fetches the user's state, the articles they saw in the last 24 hours, the ones they hid, and their per-category counters.
 2. **User tower.** Computes the retrieval user vector from the newest 50 history articles.
-3. **Candidates.** Takes the HNSW top `ann` (400), the `fresh` newest articles (50) and the `trending` list (50). It removes anything inactive, already read, seen or hidden.
+3. **Candidates.** Takes the HNSW top `ann` (400); for each of the reader's `topics_max` (6) most frequent history topics, onboarding picks included, its best `topic` (20) active articles by the same retrieval score; the `fresh` newest articles (50); and the `trending` list (50). It removes anything inactive, already read, seen or hidden. The per-topic quota is there because one user vector leans to the reader's biggest topic: a reader who chose money, travel and cars got 256 finance candidates and 6 car ones, and never saw a car story.
 4. **Features.** The shared as-of feature code, then the ranker's standardization. Article metadata comes from memory. Article and category counters come from a copy refreshed from Redis every 5 seconds.
 5. **Ranker.** One ONNX batch, calibrated to a click probability.
-6. **Re-rank.** The top 50 go through duplicate removal and MMR with the category cap (λ from `config/rerank.yaml`). Then Thompson sampling fills positions 4 and 9 of each block of 10 with fresh articles, and the cap is checked again on the merged page: a ranked article over the cap swaps with the next ranked one whose category has room, and exploration picks keep their slots.
+6. **Re-rank.** The top 50 go through duplicate removal and MMR with the category cap (λ from `config/rerank.yaml`). The best few candidates of each category below the top 50 (enough to fill the cap on a page) form a reserve: MMR takes from it only when nothing in the top 50 fits the cap, so a top 50 of one topic still gives a mixed page. Then Thompson sampling fills positions 4 and 9 of each block of 10 with fresh articles, at most one per category, and the cap is checked again on the merged page: a ranked article over the cap swaps with the next ranked one whose category has room, and exploration picks keep their slots.
 
 The explanation is written to Redis after the response has been sent.
 
@@ -171,7 +171,7 @@ Express 5 in `apps/api`. Run it with `pnpm --filter @winnow/api dev` (reads the 
 | `POST /api/session` | `{consentVersion, ageConfirmed: true}`. Creates the anonymous user and sets the cookie; returns the existing user if the cookie is already valid. |
 | `GET /api/me` · `PUT /api/me/topics` | The current user; change topics. |
 | `POST /api/onboarding` | `{topics}` (at least 3). Saves them and asks recsvc to seed a starting history. |
-| `GET /api/feed?page=&mode=` | One page of 20 cards. `mode` is `winnow` (default) or `baseline`. Logs `feed_requests` and `feed_items`. Falls back to trending after 150 ms, without the stories the reader viewed in the last 24 h or hid. |
+| `GET /api/feed?page=&mode=` | One page of 20 cards. `mode` is `winnow` (default) or `baseline`. Logs `feed_requests` and `feed_items`. Falls back to trending after 150 ms, without the stories the reader viewed in the last 24 h or hid, and with at most 3 of one category in each block of 10. |
 | `POST /api/events` | `{v: "v1", events: [...]}`, up to 100 views, "not interested" or returns. Stored once per event id, then streamed to the featurizer. |
 | `GET /r/:articleId?req=&pos=` | Logs the click and redirects to the article's stored URL (http or https only). |
 | `GET /api/explain/:requestId/:articleId` | recsvc's explanation, for the user who received that feed. |

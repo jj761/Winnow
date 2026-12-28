@@ -66,12 +66,16 @@ def thompson_picks(
     k: int,
     rng: np.random.Generator,
     mc_draws: int = MC_DRAWS,
+    groups: NDArray[np.integer] | None = None,
 ) -> list[tuple[int, float]]:
     """Up to ``k`` successive Thompson picks without replacement, with one Beta draw matrix
     for all of them: column ``j`` is the real draw for pick ``j``, and every column is one
     Monte-Carlo sample for the probabilities. Each probability is that of the chosen article
     winning among the articles still available, estimated as in :func:`thompson_pick` (the
-    real draw counts as a sample, so it is never 0)."""
+    real draw counts as a sample, so it is never 0).
+
+    With ``groups`` (a category per article; negative means unknown), a pick also takes the
+    rest of its group out of the running, so each known category is picked at most once."""
     n = len(a)
     if n == 0:
         raise ValueError("no fresh articles to explore")
@@ -79,7 +83,10 @@ def thompson_picks(
     draws: NDArray[np.float64] = rng.beta(a[:, None], b[:, None], size=(n, k + mc_draws))
     available = np.ones(n, dtype=bool)
     out: list[tuple[int, float]] = []
+    grp = None if groups is None else np.asarray(groups, dtype=np.int64)
     for j in range(k):
+        if not available.any():
+            break
         masked = np.where(available[:, None], draws, -np.inf)
         pick = int(np.argmax(masked[:, j]))
         sims = masked[:, k:]
@@ -87,6 +94,8 @@ def thompson_picks(
         prob = (int(np.count_nonzero(winners == pick)) + 1) / (mc_draws + 1)
         out.append((pick, prob))
         available[pick] = False
+        if grp is not None and grp[pick] >= 0:
+            available[grp == grp[pick]] = False
     return out
 
 
