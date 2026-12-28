@@ -1,56 +1,86 @@
-import { NavLink, Outlet } from 'react-router';
+import { useEffect } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useMe } from '../lib/session.ts';
+import { useTheme } from '../lib/theme.ts';
+import { Icon } from './ui.tsx';
 
-const link = ({ isActive }: { isActive: boolean }) =>
-  `rounded-full px-2.5 py-2 text-sm whitespace-nowrap transition ${
-    isActive ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
-  }`;
+export function Mark() {
+  return (
+    <svg viewBox="0 0 22 22" aria-hidden="true" fill="none" strokeWidth="2.5">
+      <path d="M0 3h22M0 8.5h15M0 14h9" stroke="var(--ink)" />
+      <path d="M0 19.5h5" stroke="var(--accent)" />
+    </svg>
+  );
+}
+
+const TITLES: Record<string, string> = {
+  '/how-it-works': 'How it works',
+  '/results': 'Results',
+  '/settings': 'Settings',
+  '/privacy': 'Privacy',
+  '/admin': 'Admin',
+  '/design-system': 'Design system',
+};
 
 export function Layout() {
   const me = useMe();
-  const signedIn = me.data?.onboarded === true;
+  const [theme, toggleTheme] = useTheme();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const page = TITLES[pathname];
+    document.title = page ? `${page} | Winnow` : 'Winnow';
+    window.scrollTo?.(0, 0);
+  }, [pathname]);
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 sm:px-6">
-      <header className="sticky top-0 z-30 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-paper/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-        <NavLink to="/" className="flex items-center gap-2 py-2" aria-label="Winnow home">
-          <svg viewBox="0 0 32 32" className="size-7" aria-hidden="true">
-            <rect width="32" height="32" rx="7" className="fill-accent" />
-            <path d="M8 9h16l-5 7v6l-6 2v-8z" className="fill-paper" />
-          </svg>
-          <span className="font-serif text-xl tracking-tight max-sm:sr-only">Winnow</span>
-        </NavLink>
-        <nav aria-label="Main" className="-mr-2 flex items-center gap-0.5 overflow-x-auto">
-          {signedIn && (
-            <NavLink to="/" end className={link}>
-              Feed
-            </NavLink>
-          )}
-          <NavLink to="/how-it-works" className={link}>
-            How it works
-          </NavLink>
-          <NavLink to="/results" className={link}>
-            Results
-          </NavLink>
-          {me.data && (
-            <NavLink to="/settings" className={link} aria-label="Settings">
-              <span aria-hidden="true">⚙</span>
-              <span className="sr-only sm:not-sr-only sm:ml-1">Settings</span>
-            </NavLink>
-          )}
-        </nav>
+    <div className="app">
+      <a href="#main" className="skip">
+        Skip to content
+      </a>
+      <header className="bar">
+        <div className="wrap bar__in">
+          <Link to="/" className="wordmark" aria-label="Winnow home">
+            <Mark />
+            Winnow
+          </Link>
+          <nav className="nav" aria-label="Main">
+            {me.data?.onboarded && (
+              <NavLink to="/" end>
+                Feed
+              </NavLink>
+            )}
+            <NavLink to="/how-it-works">How it works</NavLink>
+            <NavLink to="/results">Results</NavLink>
+            {me.data && <NavLink to="/settings">Settings</NavLink>}
+          </nav>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+        </div>
       </header>
-      <main className="flex-1 py-6">
-        <Outlet />
+      <main id="main" tabIndex={-1}>
+        <div className="wrap">
+          <Outlet />
+        </div>
       </main>
-      <footer className="border-t border-line py-6 text-xs text-muted">
-        <p>
-          Winnow is a student project on recommender systems. Headlines link to the publishers' own
-          sites.{' '}
-          <NavLink to="/privacy" className="underline">
-            Privacy
-          </NavLink>
-        </p>
+      <footer className="foot">
+        <div className="wrap foot__in">
+          <p>
+            {import.meta.env.MODE === 'sample'
+              ? 'This copy runs on sample stories, readers and traffic. The offline results are real.'
+              : "Winnow is a student project on recommender systems. Headlines link to the publishers' own sites."}
+          </p>
+          <nav aria-label="Footer">
+            <Link to="/privacy">Privacy</Link>
+            <Link to="/design-system">Design system</Link>
+            <Link to="/admin">Admin</Link>
+          </nav>
+        </div>
       </footer>
     </div>
   );

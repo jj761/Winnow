@@ -1,16 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
-      content="Winnow: a two-stage news recommender, built to be understood."
+      content="Winnow picks twenty news stories for each reader and shows the working behind every pick."
     />
-    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f1e8" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Winnow</title>
+    <script>
+      // Before first paint, so a dark-mode reader never sees a light flash.
+      try {
+        if (localStorage.getItem('winnow:theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.querySelector('meta[name="theme-color"]').content = '#15140f';
+        }
+      } catch {
+        // storage blocked: stay light
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

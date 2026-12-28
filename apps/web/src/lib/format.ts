@@ -34,8 +34,8 @@ export function ago(iso: string | null, now = Date.now()): string {
 export const SOURCE_LABELS: Record<string, string> = {
   ann: 'Similar to what you read',
   fresh: 'Just published',
-  trending: 'Trending now',
-  explore: 'Something new to try',
+  trending: 'Popular with readers now',
+  explore: "Fresh story we're trying",
   baseline: 'Popular now',
   fallback: 'Popular now',
 };
@@ -45,3 +45,6 @@ export const sourceLabel = (s: string): string => SOURCE_LABELS[s] ?? s;
 export const pct = (x: number, digits = 1): string => `${(x * 100).toFixed(digits)}%`;
 
 export const num = (x: number): string => x.toLocaleString('en-US');
+
+export const ms = (x: number | null | undefined, digits = 1): string =>
+  x == null ? '–' : `${x.toFixed(digits)} ms`;

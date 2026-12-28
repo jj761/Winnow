@@ -1,80 +1,155 @@
-/** The explainer: one request through the funnel, in plain language. */
+/** The explainer: one request through the pipeline, in plain language. */
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { PageTitle } from '../components/ui.tsx';
+import { Pipeline, type Station } from '../components/Pipeline.tsx';
+import { PageHead } from '../components/ui.tsx';
 
-const STEPS = [
+const STATIONS: Station[] = [
   {
-    n: '~12,000',
-    title: 'The pool',
-    body: 'Every ten minutes Winnow reads about 180 news feeds. Each new headline is turned into a list of numbers (an embedding) that captures what it is about, gets a predicted category, and joins the pool. Copies of the same story from different outlets are spotted and set aside.',
+    title: 'Ingest',
+    count: '~4,500 live',
+    body: 'About 180 feeds, read every ten minutes. Copies are set aside.',
   },
   {
-    n: '500',
-    title: 'Finding candidates',
-    body: 'A “two-tower” model turns your recent reading into the same kind of numbers as the articles. Finding the 400 closest articles among thousands takes a few milliseconds with an approximate nearest-neighbour index (HNSW). The newest and the trending stories are added, so fresh news always gets a chance.',
+    title: 'Retrieval',
+    count: '500',
+    body: 'The closest to what you read, plus fresh and trending.',
   },
-  {
-    n: '500 → ranked',
-    title: 'Careful scoring',
-    body: 'A deeper model scores every candidate: how likely are you to click it right now? It looks at which past stories this one resembles (attention over your history), how popular it is in the last hour and day, how old it is, and how much of this topic you read today. Its scores are calibrated, so “8%” really means about 8 in 100.',
-  },
-  {
-    n: '50 → 20',
-    title: 'A balanced page',
-    body: 'The top 50 are re-ordered so the page is not ten versions of one story: near-duplicates go, no more than three per topic in each block of ten, and a little variety is traded for a little accuracy. Two slots in every ten try out a fresh story the system is unsure about, so new articles can prove themselves.',
-  },
-  {
-    n: 'seconds',
-    title: 'Learning as you read',
-    body: 'Views, clicks and “not interested” flow back through a stream. Within seconds your features change, so the next page already reflects what you just read. The same feature code runs in training and live, which keeps the model seeing live data exactly as it saw training data.',
-  },
+  { title: 'Ranker', count: '500 scored', body: 'One question each: will you open it now?' },
+  { title: 'Re-ranker', count: 'top 50', body: 'At most three per topic in every ten.' },
+  { title: 'Exploration', count: '2 in every 10', body: 'Slots held for fresh, unproven stories.' },
+  { title: 'Feed', count: '20', body: 'Your page, with the working kept for a day.' },
 ];
+
+function Entry({
+  title,
+  facts,
+  children,
+}: {
+  title: string;
+  facts: string[];
+  children: ReactNode;
+}) {
+  return (
+    <section className="entry">
+      <div>
+        <h2 className="section-title">{title}</h2>
+        <p className="entry__facts">
+          {facts.map((f) => (
+            <span key={f}>{f}</span>
+          ))}
+        </p>
+      </div>
+      <div className="prose">{children}</div>
+    </section>
+  );
+}
 
 export function HowItWorks() {
   return (
-    <article className="space-y-8">
-      <PageTitle kicker="How it works">From thousands of stories to the twenty you see.</PageTitle>
-      <p className="text-[17px] leading-relaxed text-ink/90">
-        Big platforms recommend in two stages: a fast step that narrows millions of items to a few
-        hundred, and a slow, careful step that orders those few hundred. Winnow does the same, in
-        about a tenth of a second, on a laptop.
-      </p>
-
-      <ol className="relative space-y-4 border-l-2 border-line pl-6">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="relative">
-            <span
-              className="absolute top-5 -left-[33px] size-4 rounded-full border-4 border-paper bg-accent"
-              aria-hidden="true"
-            />
-            <div className="rounded-3xl border border-line bg-card p-5">
-              <p className="font-mono text-xs text-accent">
-                Step {i + 1} · {s.n}
-              </p>
-              <h2 className="mt-1 font-serif text-xl">{s.title}</h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">{s.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <section className="space-y-3 rounded-3xl bg-accent-soft p-5 text-[15px] leading-relaxed">
-        <h2 className="font-serif text-xl text-accent">Where the models learned</h2>
-        <p>
-          Both models were trained on MIND, a public dataset of 15 million real news impressions
-          from Microsoft News. They were tested on a day they never saw, against simpler methods,
-          with error bars. Live articles are only recommended, never used for training.
+    <article>
+      <PageHead title="From thousands of stories to the twenty you see.">
+        <p className="lede">
+          Large platforms recommend in two stages: a fast step that cuts a huge pool to a few
+          hundred, then a slow, careful step that puts those in order. Winnow does the same in about
+          a tenth of a second, on a laptop.
         </p>
-        <p>
-          <Link to="/results" className="font-medium text-accent underline">
-            See the results
-          </Link>
-          {' · '}
-          tap <span className="font-medium">Why this?</span> on any story in your feed to see its
-          own path through these steps.
-        </p>
-      </section>
+      </PageHead>
+      <div className="article">
+        <Pipeline stations={STATIONS} />
+
+        <Entry title="Finding candidates" facts={['400 by similarity', '50 fresh', '50 trending']}>
+          <p>
+            Every headline is turned into a list of numbers that captures what it is about. A
+            two-tower model turns your recent reading into the same kind of numbers, so “what might
+            this reader want?” becomes “which articles are closest?”.
+          </p>
+          <p>
+            An approximate nearest-neighbour index answers that in a few milliseconds. The newest
+            and the trending stories are added, so fresh news always gets a chance.
+          </p>
+        </Entry>
+
+        <Entry title="Scoring each one" facts={['500 candidates', 'one probability each']}>
+          <p>
+            A deeper model looks at every candidate and predicts how likely you are to click it
+            right now. It weighs which of your past stories this one resembles, how popular it is
+            this hour and today, how old it is, and how much of this topic you have already read.
+          </p>
+          <p>
+            The scores are calibrated: across many stories marked 8%, about 8 in 100 are opened.
+          </p>
+        </Entry>
+
+        <Entry
+          title="Balancing the page"
+          facts={['3 per topic in every 10', '2 trial slots in every 10']}
+        >
+          <p>
+            Left alone, the ranker would show ten versions of one story. The top 50 are re-ordered:
+            near-duplicates go, no topic takes more than three places in ten, and a little accuracy
+            is traded for variety.
+          </p>
+          <p>
+            Two places in every ten try a fresh story the system is unsure about. Those carry the
+            “New to you” tag, and they are how new articles earn their way in.
+          </p>
+        </Entry>
+
+        <Entry
+          title="Learning as you read"
+          facts={['views, clicks, “not interested”', 'updated in seconds']}
+        >
+          <p>
+            Each view, click and “not interested” goes into a stream. Within seconds your features
+            change, so your next page reflects the story you just opened.
+          </p>
+          <p>
+            The same code computes features in training and in the live app. A separate check
+            compares the two and reports any difference.
+          </p>
+        </Entry>
+
+        <Entry title="Starting from nothing" facts={['3 topics or more', 'then your own reading']}>
+          <p>
+            A new reader has no history, so the topics you pick stand in for one. Winnow seeds your
+            profile with typical stories from those topics, and your own reading takes over as soon
+            as there is some. The panel labels these “topic”, so you can tell them from stories you
+            opened.
+          </p>
+        </Entry>
+
+        <Entry
+          title="What it keeps about you"
+          facts={['one random ID', 'one cookie', 'no third parties']}
+        >
+          <p>
+            Winnow knows a random ID, your topics and what you did with the stories it showed. No
+            name, no email, no IP address. You can delete all of it in Settings, and the{' '}
+            <Link to="/privacy" className="link">
+              privacy notice
+            </Link>{' '}
+            lists every item.
+          </p>
+        </Entry>
+
+        <Entry
+          title="Where the models learned"
+          facts={['MIND, Microsoft News', '376,471 test impressions']}
+        >
+          <p>
+            Both models were trained on MIND, a public dataset of news impressions from Microsoft
+            News, and tested on a day they never saw. Live articles are only recommended, never used
+            for training.
+          </p>
+          <p>
+            <Link to="/results" className="link">
+              See the results
+            </Link>
+          </p>
+        </Entry>
+      </div>
     </article>
   );
 }

@@ -9,6 +9,8 @@ import { api } from './api.ts';
 
 type Sender = (events: ClientEvent[], keepalive: boolean) => Promise<unknown>;
 
+type NewEvent = Omit<ClientEvent, 'id' | 'clientAt'>;
+
 export interface Click {
   articleId: number;
   requestId: string;
@@ -20,6 +22,10 @@ export class EventQueue {
   private queue: ClientEvent[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private lastClick: Click | null = null;
+  private readonly held = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; release: () => void }
+  >();
   private stopListening: (() => void) | null = null;
 
   constructor(
@@ -29,18 +35,53 @@ export class EventQueue {
     private readonly now: () => number = Date.now,
   ) {}
 
-  push(event: Omit<ClientEvent, 'id' | 'clientAt'>): void {
-    this.queue.push({
+  push(event: NewEvent): void {
+    this.enqueue(this.stamp(event));
+  }
+
+  /**
+   * Queues an event the reader can still take back. It joins the queue after `ms`, or at the
+   * next flush (page hidden, history reset). `onSent` runs once it can no longer be undone.
+   * The returned function drops the event.
+   */
+  hold(event: NewEvent, ms: number, onSent: () => void = () => {}): () => void {
+    const stamped = this.stamp(event);
+    const release = () => {
+      this.drop(stamped.id);
+      this.enqueue(stamped);
+      onSent();
+    };
+    this.held.set(stamped.id, { timer: setTimeout(release, ms), release });
+    return () => this.drop(stamped.id);
+  }
+
+  private drop(id: string): void {
+    clearTimeout(this.held.get(id)?.timer);
+    this.held.delete(id);
+  }
+
+  private stamp(event: NewEvent): ClientEvent {
+    return {
       ...event,
       id: crypto.randomUUID(),
       clientAt: new Date(this.now()).toISOString(),
-    } as ClientEvent);
-    if (this.queue.length >= this.maxBatch) void this.flush();
-    else this.timer ??= setTimeout(() => void this.flush(), this.flushMs);
+    } as ClientEvent;
   }
 
-  /** Sends everything queued. A failed batch goes back to the front of the queue. */
+  private enqueue(event: ClientEvent): void {
+    this.queue.push(event);
+    if (this.queue.length >= this.maxBatch) void this.drain();
+    else this.timer ??= setTimeout(() => void this.drain(), this.flushMs);
+  }
+
+  /** Sends everything now, including held events. */
   async flush(keepalive = false): Promise<void> {
+    for (const h of [...this.held.values()]) h.release();
+    await this.drain(keepalive);
+  }
+
+  /** Sends the queue. A failed batch goes back to the front of it. */
+  private async drain(keepalive = false): Promise<void> {
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -51,7 +92,7 @@ export class EventQueue {
         await this.send(batch, keepalive);
       } catch {
         this.queue.unshift(...batch);
-        if (!keepalive) this.timer ??= setTimeout(() => void this.flush(), this.flushMs * 2);
+        if (!keepalive) this.timer ??= setTimeout(() => void this.drain(), this.flushMs * 2);
         return;
       }
     }
@@ -95,7 +136,7 @@ export class EventQueue {
   }
 
   get pending(): number {
-    return this.queue.length;
+    return this.queue.length + this.held.size;
   }
 }
 

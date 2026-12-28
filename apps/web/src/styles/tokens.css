@@ -1,0 +1,93 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Colour */
+  --paper: #f5f1e8;
+  --surface: #fbf9f4;
+  --ink: #1a1a1a;
+  --ink-2: #5c5a55;
+  --rule: #ddd7ca;
+  --rule-strong: #8a857a; /* control borders: 3:1 on paper */
+  --accent: #c8371d;
+  --accent-press: #a62c16;
+  --on-accent: #ffffff;
+  --warn: #b7791f;
+  --fail: #a61b1b;
+  --fail-press: #861414;
+  --ok: #3f7d4e;
+  --scrim: rgb(26 26 26 / 0.32);
+
+  /* Charts: the accent is Winnow, greys are everything else */
+  --chart-1: var(--accent);
+  --chart-2: #4a4843;
+  --chart-3: #8a857a;
+  --chart-bar: #a9a395;
+
+  /* Type */
+  --serif: 'Source Serif 4 Variable', Georgia, serif;
+  --sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --t-lead: clamp(2rem, 0.9rem + 3.9vw, 4.75rem);
+  --t-title: clamp(2.25rem, 1.5rem + 3.1vw, 4rem);
+  --t-section: clamp(1.625rem, 1.45rem + 0.7vw, 2rem);
+  --t-story: 1.5rem;
+  --t-compact: 1.1875rem;
+  --t-read: 1.125rem;
+  --t-body: 1rem;
+  --t-ui: 0.9375rem;
+  --t-small: 0.8125rem;
+  --t-label: 0.75rem;
+
+  /* Space, 4 px base */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+
+  /* Grid */
+  --page: 1280px;
+  --margin: 24px;
+  --gutter: 48px;
+
+  --radius: 2px;
+  --fast: 150ms ease-out;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #15140f;
+  --surface: #1e1c17;
+  --ink: #ede8dc;
+  --ink-2: #a8a294;
+  --rule: #35322a;
+  --rule-strong: #7d7869;
+  --accent: #e2553a;
+  --accent-press: #f0735a;
+  --on-accent: #15140f;
+  --warn: #d99a3e;
+  --fail: #e8837a;
+  --fail-press: #f2a49d;
+  --ok: #74b285;
+  --scrim: rgb(0 0 0 / 0.6);
+  --chart-1: var(--accent);
+  --chart-2: #c9c3b4;
+  --chart-3: #8f8979;
+  --chart-bar: #6b6658;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --margin: 40px;
+  }
+}
+@media (min-width: 1200px) {
+  :root {
+    --margin: 80px;
+  }
+}

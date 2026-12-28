@@ -78,6 +78,8 @@ docker compose up -d --build
 
 This starts Postgres, Redis, the migrations, recsvc, the featurizer, ingest, the API and the web app. Open http://localhost:8080 (on a phone on the same network, or with the browser's device toolbar). Ingest fills the pool from `config/feeds.yaml` over the first few minutes; the admin page (`/admin`, with `ADMIN_TOKEN`) shows its progress.
 
+To see only the web app, with sample stories and no services, run `pnpm --filter @winnow/web dev:sample` and open http://localhost:5174. Its design system is at `/design-system`.
+
 Operator commands run inside the recsvc container:
 
 ```bash

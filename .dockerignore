@@ -18,6 +18,8 @@
 # The web image
 !apps/web
 apps/web/dist
+apps/web/dist-sample
+apps/web/design-screens
 apps/web/test
 **/node_modules
 **/__pycache__

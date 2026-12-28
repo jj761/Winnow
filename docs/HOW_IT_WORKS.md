@@ -213,7 +213,13 @@ The **web app** (`apps/web`) is what a reader sees. It is a small React app that
 5. **"Why this?"** opens a panel with the page's funnel (live articles, then candidates, then the ranker, then re-ranking, then the 20 shown), how long each step took, and this story's own path: where it was found, its rank before and after the ranker, the predicted click chance, and which of your past reads it is most like.
 6. **Results** shows the offline test numbers as charts, each with a table view, plus live totals. **How it works** explains the steps in plain words. **Settings** lets you change topics, get a code for another device, reset or delete your data. An admin page behind a token shows traffic, latency and pipeline health.
 
+"Not interested" leaves an Undo button for ten seconds, and the event is sent only when that time is up or you leave the page. The moon in the top bar switches to dark mode.
+
 The charts and the admin page load only when opened, so the feed stays quick to load on a phone.
+
+**Looks.** The app is styled with plain CSS; every colour, size and spacing step is a variable in `apps/web/src/styles/tokens.css`. The page at `/design-system` shows them, with every component in each of its states.
+
+**Sample mode.** `pnpm --filter @winnow/web dev:sample` runs the app on its own at http://localhost:5174, with made-up stories and readers and no API or database. The offline results it shows are the real ones. Add `?state=slow`, `error`, `loading`, `empty` or `healthy` to an address to see those states.
 
 ## The two "green" gates
 Before every commit, two commands must pass:

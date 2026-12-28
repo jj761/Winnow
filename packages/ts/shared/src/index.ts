@@ -10,7 +10,7 @@ export const EVENT_SCHEMA_VERSION = 'v1' as const;
  * The version of the consent text the web app shows. The API refuses a session whose consent
  * names any other version, so changing the text means bumping this.
  */
-export const CONSENT_VERSION = '2026-12-v1' as const;
+export const CONSENT_VERSION = '2026-12-v2' as const;
 
 /** Onboarding needs at least this many topics. */
 export const MIN_TOPICS = 3;

@@ -7,6 +7,7 @@ import {
   type FeedResponse,
   type Me,
   type RecsvcExplanation,
+  type RecsvcHealth,
   type Topic,
 } from '@winnow/shared';
 
@@ -20,10 +21,16 @@ export class ApiError extends Error {
   }
 }
 
+/** `vite --mode sample` answers every call in the browser, from src/sample. */
+const send: typeof fetch =
+  import.meta.env.MODE === 'sample'
+    ? async (input, init) => (await import('../sample/server.ts')).sampleFetch(String(input), init)
+    : (input, init) => fetch(input, init);
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined) headers.set('content-type', 'application/json');
-  const res = await fetch(path, { ...init, headers, credentials: 'same-origin' });
+  const res = await send(path, { ...init, headers, credentials: 'same-origin' });
   if (res.status === 204) return undefined as T;
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
@@ -106,8 +113,8 @@ export interface AdminOverview {
     livePool: number | null;
   };
   featurizer: { pending: number; lag: number | null } | null;
-  skew: { at: string; ok: boolean; pass_rate: number | null } | null;
-  recsvc: Record<string, unknown> | null;
+  skew: { at: string; ok: boolean; pass_rate: number | null; n_values: number } | null;
+  recsvc: RecsvcHealth | null;
 }
 
 export interface AdminUser {

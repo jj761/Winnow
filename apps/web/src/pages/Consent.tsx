@@ -3,7 +3,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { Button, Notice, PageTitle } from '../components/ui.tsx';
+import { Threads } from '../components/Pipeline.tsx';
+import { Banner, Button, Icon } from '../components/ui.tsx';
 import { api, ApiError } from '../lib/api.ts';
 import { useSetMe } from '../lib/session.ts';
 
@@ -15,106 +16,112 @@ export function Consent() {
   const claim = useMutation({ mutationFn: api.claimCode, onSuccess: setMe });
 
   return (
-    <div className="space-y-8">
-      <PageTitle kicker="Before you start">News picked for you, and shown how.</PageTitle>
-
-      <section className="space-y-4 rounded-3xl border border-line bg-card p-5 text-[15px] leading-relaxed">
-        <p>
-          Winnow is a student research project on recommendation systems. It learns which news you
-          like from what you read here, and can show you why it picked each story.
+    <div className="consent">
+      <div className="consent__pitch">
+        <h1 className="title">News picked for you, and shown how.</h1>
+        <p className="lede">
+          Winnow reads about 180 news feeds and picks twenty stories for you. Ask “Why this?” on any
+          of them and it shows the working, with the real numbers from your page. It is a student
+          research project on recommender systems, and it is free.
         </p>
-        <dl className="grid gap-3">
-          <Item term="What we collect">
-            A random ID kept in a cookie, the topics you pick, which stories you were shown, viewed,
-            clicked or hid, rough time away after a click, and when.
-          </Item>
-          <Item term="What we never collect">
-            No name, email, phone number, account, precise location or IP address.
-          </Item>
-          <Item term="Why">
-            To recommend stories to you and to measure how well the recommender works. Only totals
-            are ever published.
-          </Item>
-          <Item term="How long">Until the project ends, plus 30 days.</Item>
-          <Item term="How to delete">Settings → Delete my data, at any time.</Item>
-        </dl>
-        <p className="text-sm text-muted">
-          The full details are in the{' '}
-          <Link to="/privacy" className="underline">
-            privacy notice
-          </Link>
-          .
-        </p>
-      </section>
-
-      <div className="space-y-4">
-        <label className="flex cursor-pointer items-start gap-3 text-[15px]">
-          <input
-            type="checkbox"
-            checked={adult}
-            onChange={(e) => setAdult(e.target.checked)}
-            className="mt-1 size-5 accent-accent"
-          />
-          <span>I am 18 or older, and I agree to the above.</span>
-        </label>
-        {agree.error && <Notice tone="warn">{agree.error.message}</Notice>}
-        <Button
-          className="w-full sm:w-auto"
-          disabled={!adult || agree.isPending}
-          onClick={() => agree.mutate()}
-        >
-          {agree.isPending ? 'Starting…' : 'I agree, continue'}
-        </Button>
+        <div className="consent__fig">
+          <Threads />
+        </div>
       </div>
 
-      <details className="rounded-2xl border border-line px-5 py-3 text-sm">
-        <summary className="cursor-pointer py-1 text-muted">
-          Already use Winnow on another device?
-        </summary>
-        <form
-          className="mt-3 flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            claim.mutate(code);
-          }}
-        >
-          <label className="sr-only" htmlFor="claim-code">
-            Device code
-          </label>
-          <input
-            id="claim-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            maxLength={8}
-            placeholder="8-letter code"
-            autoComplete="off"
-            className="min-h-11 flex-1 rounded-full border border-line bg-card px-4 font-mono tracking-widest uppercase"
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={code.trim().length !== 8 || claim.isPending}
-          >
-            Use code
-          </Button>
-        </form>
-        {claim.error && (
-          <p className="mt-2 text-danger">
-            {claim.error instanceof ApiError && claim.error.code === 'invalid_code'
-              ? 'That code is wrong or has expired.'
-              : claim.error.message}
-          </p>
-        )}
-      </details>
-    </div>
-  );
-}
+      <div>
+        <dl className="terms">
+          <div>
+            <dt>What Winnow stores</dt>
+            <dd>
+              <ul>
+                <li>the topics you pick</li>
+                <li>the stories you open, and roughly how long you are away</li>
+                <li>which stories you mark “not interested”</li>
+                <li>which stories you were shown and viewed, and when</li>
+              </ul>
+            </dd>
+          </div>
+          <div>
+            <dt>Where it is stored</dt>
+            <dd>
+              In Winnow's own database, under a random ID kept in a cookie. No name, email, phone
+              number, precise location or IP address.
+            </dd>
+          </div>
+          <div>
+            <dt>Why</dt>
+            <dd>
+              To recommend stories to you and to measure how well that works. Only totals are ever
+              published.
+            </dd>
+          </div>
+          <div>
+            <dt>For how long</dt>
+            <dd>Until the project ends, plus 30 days.</dd>
+          </div>
+          <div>
+            <dt>How to delete it</dt>
+            <dd>Delete everything at any time in Settings.</dd>
+          </div>
+        </dl>
 
-function Item({ term, children }: { term: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="text-xs font-medium tracking-wider text-muted uppercase">{term}</dt>
-      <dd>{children}</dd>
+        <div className="consent__agree">
+          <p>
+            <Link to="/privacy" className="link">
+              Read the full privacy notice
+            </Link>
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+            <span>I am 18 or older, and I agree to the above.</span>
+          </label>
+          {agree.error && <Banner tone="error">{agree.error.message}</Banner>}
+          <Button disabled={!adult} busy={agree.isPending} onClick={() => agree.mutate()}>
+            {agree.isPending ? 'Starting' : 'I agree, continue'}
+          </Button>
+        </div>
+
+        <details className="other-device">
+          <summary>Already use Winnow on another device?</summary>
+          <form
+            className="field-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              claim.mutate(code.trim());
+            }}
+          >
+            <div className="field">
+              <label htmlFor="claim-code">Eight-character code</label>
+              <input
+                id="claim-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                maxLength={8}
+                autoComplete="off"
+                aria-invalid={claim.isError || undefined}
+                aria-describedby={claim.isError ? 'claim-error' : undefined}
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="quiet"
+              disabled={code.trim().length !== 8}
+              busy={claim.isPending}
+            >
+              Use code
+            </Button>
+          </form>
+          {claim.error && (
+            <p id="claim-error" className="field__error" role="alert">
+              <Icon name="fail" />
+              {claim.error instanceof ApiError && claim.error.code === 'invalid_code'
+                ? 'That code is wrong or has expired. Get a new one in Settings on the other device.'
+                : claim.error.message}
+            </p>
+          )}
+        </details>
+      </div>
     </div>
   );
 }

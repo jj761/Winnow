@@ -1,0 +1,230 @@
+.why__headline {
+  font: 600 1.625rem/1.18 var(--serif);
+  letter-spacing: -0.014em;
+  text-wrap: pretty;
+}
+.why__section {
+  margin-top: var(--s6);
+}
+.why__section > h3 {
+  margin-bottom: var(--s3);
+  font: 600 var(--t-ui) / 1.4 var(--sans);
+}
+.why .rows dd {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+.why .rows .key {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* The readout: five bars on one log scale, and this story's rank traced through them. */
+.trace {
+  position: relative;
+}
+.trace__plot {
+  position: relative;
+  --row: 66px;
+}
+.trace__row {
+  position: relative;
+  height: var(--row);
+}
+.trace__text {
+  z-index: 1;
+  position: relative;
+  padding-left: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: var(--t-ui);
+  line-height: 24px;
+}
+.trace__text > span {
+  padding-inline: 4px;
+  background: var(--surface);
+}
+.trace__text > span:last-child {
+  padding-right: 0;
+}
+.trace__text .num {
+  font-size: 0.875rem;
+}
+.trace__ms {
+  color: var(--ink-2);
+}
+.trace__bar {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--rule);
+}
+.trace__bar i {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  height: 5px;
+  background: var(--ink);
+  transform-origin: left;
+  animation: draw 300ms ease-out both;
+}
+.trace__row:last-child .trace__bar i {
+  background: var(--accent);
+}
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+.trace svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.trace svg path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.trace__dot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -5px 0 0 -5px;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+.trace__rank {
+  position: absolute;
+  margin-top: 7px;
+  color: var(--accent);
+  font: 500 var(--t-label) / 1.4 var(--mono);
+}
+.trace__rank--right {
+  transform: translateX(8px);
+}
+.trace__rank--left {
+  transform: translateX(calc(-100% - 8px));
+}
+.trace__axis {
+  position: relative;
+  height: 24px;
+  margin-top: var(--s1);
+  border-top: 1px solid var(--rule-strong);
+  color: var(--ink-2);
+  font: 400 0.6875rem/1 var(--mono);
+}
+.trace__axis span {
+  position: absolute;
+  top: 9px;
+  transform: translateX(-50%);
+}
+.trace__axis span::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  height: 5px;
+  border-left: 1px solid var(--rule-strong);
+}
+.trace__axis span:first-child {
+  transform: none;
+}
+.trace__axis span:first-child::before {
+  left: 0;
+}
+.trace__note {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+.trace__key {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.clock {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s4);
+  font-size: var(--t-small);
+}
+.clock__strip {
+  display: flex;
+  gap: 2px;
+  height: 9px;
+}
+.clock__strip i {
+  min-width: 2px;
+  background: var(--chart-3);
+}
+.clock__strip i:nth-child(2) {
+  background: var(--ink);
+}
+
+.because li {
+  padding-block: var(--s3);
+  border-top: 1px solid var(--rule);
+}
+.because li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.because p {
+  font: 400 1.0625rem/1.4 var(--serif);
+}
+.because__scale {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+.because__track {
+  position: relative;
+  height: 9px;
+  border: solid var(--rule-strong);
+  border-width: 0 1px;
+}
+.because__track::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--rule-strong);
+}
+.because__track i {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 9px;
+  margin-left: -1px;
+  background: var(--accent);
+}
+.because .num {
+  font-size: 0.875rem;
+}
+.because__help {
+  margin-top: var(--s3);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
