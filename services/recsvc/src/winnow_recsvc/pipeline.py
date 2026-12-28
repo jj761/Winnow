@@ -52,6 +52,7 @@ from winnow_core.rerank.explore import (
     EXPLORE_SLOTS,
     FRESH_MAX_AGE_HOURS,
     beta_params,
+    enforce_block_cap,
     fill_explore_slots,
     is_fresh,
     thompson_picks,
@@ -271,6 +272,14 @@ class Engine:
         with self.rng_lock:
             return self.rng.random(n) < self.cfg.feature_log_rate
 
+    def warm_up(self, rounds: int = 3) -> list[float]:
+        """Serve a few feeds for a user nobody has, before the process takes requests. The
+        first run of each ONNX graph, the index search and the numpy paths is several times
+        slower than later ones (about 280 ms against 50-100 ms), which made a fresh worker miss
+        the API's 150 ms deadline. ``recommend`` writes nothing, so this leaves no state.
+        Returns each round's total milliseconds."""
+        return [self.recommend(WARM_UP_USER, n=20).timings_ms["total"] for _ in range(rounds)]
+
     # ------------------------------------------------------------------ winnow
     def recommend(
         self,
@@ -356,6 +365,10 @@ class Engine:
             if cfg.explore:
                 picks, probs = self._explore(cand, aids, raw, order.tolist(), n, now)
             merged, flags = fill_explore_slots(order.tolist(), picks, cfg.block, EXPLORE_SLOTS)
+            if picks:
+                merged = enforce_block_cap(
+                    merged, flags, c.cat[cand[merged]].tolist(), cfg.cap, cfg.block
+                )
             merged, flags = merged[:n], flags[:n]
 
         log = self._log_mask(len(merged))
@@ -596,3 +609,4 @@ def _jsonable(x: NDArray[np.float64]) -> list[float | None]:
 
 
 FEATURE_NAMES = list(STATE_FEATURE_NAMES)
+WARM_UP_USER = "__warm_up__"  # no API user id looks like this (they are UUIDs)

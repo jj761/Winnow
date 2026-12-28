@@ -205,6 +205,29 @@ def test_category_cap_holds_in_each_block_when_possible(engine: Engine) -> None:
         assert counts.max() <= 3
 
 
+def test_category_cap_holds_with_exploration_merged_in(engine: Engine) -> None:
+    """Exploration slots are filled after the re-ranker, so the cap is enforced again on the
+    merged page; exploration items keep their slots."""
+    some_traffic(engine)
+    eng = make_engine(engine.bundle, engine.r, rerank_top=1000)
+    for uid in ("u3", "u8", "u12"):
+        res = eng.recommend(uid, 20, now=NOW)
+        assert any(it.explore for it in res.items)
+        cats = [int(eng.catalog.cat[eng.catalog.row_of[it.article_id]]) for it in res.items]
+        for b in range(0, 20, 10):
+            counts = np.bincount([c for c in cats[b : b + 10] if c >= 0])
+            assert counts.max() <= 3, (uid, cats)
+        assert all(it.position % 10 in EXPLORE_SLOTS for it in res.items if it.explore)
+
+
+def test_warm_up_serves_feeds_and_leaves_no_state(engine: Engine) -> None:
+    some_traffic(engine)
+    before = {k: engine.r.type(k) for k in engine.r.scan_iter()}
+    times = engine.warm_up(rounds=2)
+    assert len(times) == 2 and all(t > 0 for t in times)
+    assert {k: engine.r.type(k) for k in engine.r.scan_iter()} == before
+
+
 def test_unknown_and_corrupt_users_get_a_feed(engine: Engine) -> None:
     assert len(engine.recommend("never-seen", n=10, now=NOW).items) == 10
     engine.r.hset("u:broken:meta", mapping={"n_clicks": "not-a-number", "pseudo": "0"})

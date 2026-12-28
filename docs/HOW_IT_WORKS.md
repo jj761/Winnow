@@ -127,7 +127,7 @@ Retrieval hands over a few hundred articles; the ranker decides their order. It 
 - **MMR** (maximal marginal relevance): the page is built one slot at a time, each time taking the article with the best mix of "likely to be clicked" and "different from what is already on the page". The dial between the two is λ: 1 means score only, lower means more variety.
 - **A category cap:** at most 3 articles of one category in each 10, applied while the page is built.
 
-Live, two slots (4th and 9th) also try fresh articles that have had few views, so new stories get a chance to show whether readers like them.
+Live, two slots (4th and 9th) also try fresh articles that have had few views, so new stories get a chance to show whether readers like them. The category cap is checked again after they are placed, so a fresh story never makes a fourth of one category in a block.
 
 **Choosing λ.** The cap and duplicate removal are fixed rules. λ is tuned on the validation day: the most varied setting that loses less than 1% of nDCG@10 compared with no MMR. That gives λ = 0.6 for the live ranker. On MIND's own impression lists, duplicate removal costs nothing, the cap costs about 1.5% and MMR another 0.9%, while the pages get more varied (6.1 categories in the top 10 instead of 5.5).
 

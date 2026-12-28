@@ -9,6 +9,9 @@ off-policy estimates can reweight exploration slots later.
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Sequence
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -113,3 +116,47 @@ def fill_explore_slots(
             ri += 1
         flags.append(use_explore)
     return out, flags
+
+
+def enforce_block_cap(
+    merged: list[int],
+    flags: list[bool],
+    categories: Sequence[int],
+    cap: int = 3,
+    block: int = 10,
+) -> list[int]:
+    """Make each block of ``block`` positions hold at most ``cap`` items of one category, after
+    exploration has been merged in.
+
+    The re-ranker caps the ranked order, but exploration picks then take fixed slots, which can
+    add a fourth item of a category to a block and shifts ranked items across block edges.
+    Exploration items (``flags``) never move. For a block over the cap, the lowest-placed ranked
+    item of that category swaps with the next ranked item further down whose category still
+    has room in the block; with none left, the block is left as it is (the same relaxation as
+    the re-ranker's). ``categories[k]`` is the category of ``merged[k]``; negative codes are
+    unknown and uncapped. Returns the new order (the flags stay valid by position)."""
+    out = list(merged)
+    cats = [int(c) for c in categories]
+    for start in range(0, len(out), block):
+        end = min(start + block, len(out))
+        while True:
+            counts = Counter(c for c in cats[start:end] if c >= 0)
+            over = [c for c, k in counts.items() if k > cap]
+            if not over:
+                break
+            worst = over[0]
+            movable = [p for p in range(start, end) if cats[p] == worst and not flags[p]]
+            swap = next(
+                (
+                    r
+                    for r in range(end, len(out))
+                    if not flags[r] and (cats[r] < 0 or counts.get(cats[r], 0) < cap)
+                ),
+                None,
+            )
+            if not movable or swap is None:
+                break
+            p = movable[-1]
+            out[p], out[swap] = out[swap], out[p]
+            cats[p], cats[swap] = cats[swap], cats[p]
+    return out

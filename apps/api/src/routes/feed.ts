@@ -15,7 +15,7 @@ import { ApiError, parse } from '../errors.js';
 import { tooMany } from '../ratelimit.js';
 import type { RecommendResponse } from '../recsvc.js';
 import { requireUser, userOf } from '../session.js';
-import { SHOWN_MAX, SHOWN_TTL_SECONDS, shownKey } from '../userdata.js';
+import { SEEN_SECONDS, SHOWN_MAX, SHOWN_TTL_SECONDS, shownKey } from '../userdata.js';
 
 const Query = z.object({
   page: z.coerce.number().int().min(1).max(50).default(1),
@@ -65,6 +65,21 @@ export class TrendingCache {
   invalidate(): void {
     this.at = 0;
   }
+}
+
+/**
+ * The articles recsvc would leave out for this reader: viewed or clicked in the last 24 h
+ * (u:{uid}:seen, kept by the featurizer) or marked "not interested" (u:{uid}:hidden). The
+ * fallback applies the same filter, so it does not bring back stories the reader already
+ * opened. Read only on the fallback path, which is rare.
+ */
+async function readerFilter(deps: Pick<Deps, 'redis'>, uid: string): Promise<number[]> {
+  const since = Date.now() / 1000 - SEEN_SECONDS;
+  const [seen, hidden] = await Promise.all([
+    deps.redis.zRangeByScore(`u:${uid}:seen`, since, '+inf'),
+    deps.redis.sMembers(`u:${uid}:hidden`),
+  ]);
+  return [...seen, ...hidden].map(Number);
 }
 
 function fromRecsvc(res: RecommendResponse): Served[] {
@@ -130,7 +145,7 @@ export function feedRoutes(deps: Deps, trending: TrendingCache): Router {
     } catch (err) {
       req.log.warn({ err: String(err) }, 'recsvc failed; serving trending fallback');
       fallback = true;
-      const skip = new Set(exclude);
+      const skip = new Set([...exclude, ...(await readerFilter(deps, user.id))]);
       served = (await trending.get())
         .filter((id) => !skip.has(id))
         .slice(0, n)

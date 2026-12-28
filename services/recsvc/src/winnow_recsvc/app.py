@@ -162,7 +162,14 @@ class Service:
         engine.publish_meta(rows)
         engine.rebuild_index()
         engine.refresh_trending()
-        log.info("model %s: %d articles, %d indexed", version, len(catalog), len(engine.index))
+        warm = engine.warm_up()
+        log.info(
+            "model %s: %d articles, %d indexed, warm-up feeds %s ms",
+            version,
+            len(catalog),
+            len(engine.index),
+            [round(ms) for ms in warm],
+        )
         return engine
 
     def start(self) -> None:

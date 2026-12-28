@@ -7,6 +7,7 @@ from winnow_core.rerank import RerankConfig, dedupe, mmr_order, rerank
 from winnow_core.rerank.explore import (
     EXPLORE_SLOTS,
     beta_params,
+    enforce_block_cap,
     fill_explore_slots,
     is_fresh,
     thompson_pick,
@@ -186,6 +187,28 @@ def test_fill_explore_slots() -> None:
     assert [merged[i] for i in range(20) if flags[i]] == [7, 8, 9, 10]
     assert [i for i, f in enumerate(flags) if f] == [EXPLORE_SLOTS[0], EXPLORE_SLOTS[1], 13, 18]
     assert [m for m, f in zip(merged, flags, strict=True) if not f] == order
+
+
+def test_block_cap_moves_ranked_items_and_never_exploration() -> None:
+    # Block 1: two ranked items of category 0 and two exploration picks of it (slots 3 and 8):
+    # one category-0 ranked item must leave the block.
+    merged = list(range(20))
+    cats = [0, 0, 1, 0, 2, 3, 4, 5, 0, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7]
+    flags = [i in (3, 8) for i in range(20)]
+    out = enforce_block_cap(merged, flags, cats, cap=3, block=10)
+    new_cats = [cats[i] for i in out]
+    assert new_cats[:10].count(0) == 3
+    assert [out[i] for i in (3, 8)] == [3, 8]  # exploration stays in its slots
+    assert out[1] == 10 and out[10] == 1  # the lowest-placed ranked offender swapped down
+    assert sorted(out) == merged
+
+
+def test_block_cap_relaxes_when_nothing_can_move() -> None:
+    cats = [0] * 6
+    flags = [False, False, False, True, False, False]
+    assert enforce_block_cap(list(range(6)), flags, cats, cap=3, block=10) == list(range(6))
+    # unknown categories (-1) are never capped
+    assert enforce_block_cap([0, 1, 2, 3], [False] * 4, [-1] * 4, cap=1) == [0, 1, 2, 3]
 
 
 def test_fill_explore_removes_duplicates_and_handles_short_lists() -> None:

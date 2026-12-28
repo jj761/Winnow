@@ -300,6 +300,27 @@ describe.skipIf(!servicesUp)('API', () => {
       },
     );
 
+    it('leaves stories the reader viewed or hid out of the fallback', async () => {
+      const { agent, uid: userId } = await newUser();
+      env.recsvc.mode = 'error';
+      const ids = (await agent.get('/api/feed')).body.items.map(
+        (i: { articleId: number }) => i.articleId,
+      ) as number[];
+      expect(ids.length).toBeGreaterThan(3);
+      const now = Date.now() / 1000;
+      await env.deps.redis.zAdd(`u:${userId}:seen`, [
+        { score: now - 60, value: String(ids[0]) },
+        { score: now - 2 * 86400, value: String(ids[2]) }, // older than 24 h: allowed again
+      ]);
+      await env.deps.redis.sAdd(`u:${userId}:hidden`, String(ids[1]));
+      const res = await agent.get('/api/feed');
+      expect(res.body.fallback).toBe(true);
+      const got = res.body.items.map((i: { articleId: number }) => i.articleId) as number[];
+      expect(got).not.toContain(ids[0]);
+      expect(got).not.toContain(ids[1]);
+      expect(got).toContain(ids[2]);
+    });
+
     it('drops items recsvc returns that are not in the database', async () => {
       const { agent } = await newUser();
       env.recsvc.articles = [articles[0]!, 999_999_999, articles[1]!];

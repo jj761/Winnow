@@ -34,13 +34,19 @@ def build() -> FastAPI:
 
 def run() -> None:
     """``RECSVC_WORKERS`` processes (default 1). Request handlers hold the GIL while they
-    parse Redis replies and run numpy glue, so throughput scales with processes, not threads."""
+    parse Redis replies and run numpy glue, so throughput scales with processes, not threads.
+
+    The supervisor kills a worker that does not answer its ping in time. uvicorn's default of
+    5 s is shorter than a worker's start (imports, catalog and index build, warm-up feeds) when
+    all workers start at once on shared cores, which made them restart in a loop; the ping
+    thread can wait on the GIL behind that work. ``RECSVC_WORKER_TIMEOUT`` (default 60 s)."""
     uvicorn.run(
         "winnow_recsvc.main:build",
         factory=True,
         host=os.environ.get("RECSVC_HOST", "127.0.0.1"),
         port=int(os.environ.get("RECSVC_PORT", "8000")),
         workers=int(os.environ.get("RECSVC_WORKERS", "1")),
+        timeout_worker_healthcheck=int(os.environ.get("RECSVC_WORKER_TIMEOUT", "60")),
         log_level="info",
         access_log=False,
     )

@@ -11,6 +11,8 @@ export const STREAM_MAXLEN = 200_000;
 export const shownKey = (uid: string) => `api:shown:${uid}`;
 export const SHOWN_TTL_SECONDS = 6 * 3600;
 export const SHOWN_MAX = 1000;
+/** How long the featurizer keeps a viewed or clicked article in u:{uid}:seen. */
+export const SEEN_SECONDS = 24 * 3600;
 
 const USER_KEYS = ['meta', 'hist', 'aff', 'seen', 'hidden'] as const;
 const USER_COUNTERS = ['uc_view', 'uc_click', 'uc_ni'] as const;
