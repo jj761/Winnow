@@ -379,6 +379,28 @@ def test_baseline_mixes_topics_and_respects_the_cap(engine: Engine) -> None:
         assert max(cats[b : b + 10].count(c) for c in set(cats[b : b + 10])) <= 3
 
 
+def test_baseline_keeps_the_cap_when_one_topic_outscores_the_others(engine: Engine) -> None:
+    """With sparse clicks every story of a topic shares its prior, so the popularity order can
+    put a whole topic first. Popular must still keep the cap and show the reader's other
+    topics, from the stories below the first 60."""
+    cats = engine.catalog.cat
+    counts = np.bincount(cats)
+    big, other = (int(k) for k in np.argsort(-counts)[:2])
+    store = RedisStateStore(engine.r)
+    rows_big = [r for r in range(len(cats)) if int(cats[r]) == big]
+    for k, r in enumerate(rows_big):  # every story of `big` gets a view and a click
+        aid = int(engine.catalog.ids[r])
+        apply_event(store, Event("view", f"fan{k}", aid, NOW - 600))
+        apply_event(store, Event("click", f"fan{k}", aid, NOW - 599))
+    engine.store.refresh_cache(NOW)
+    names = engine.bundle.categories
+    res = engine.baseline("reader", [names[big], names[other]], n=20, now=NOW)
+    page = [int(cats[engine.catalog.row_of[it.article_id]]) for it in res.items]
+    for b in range(0, 20, 10):
+        assert page[b : b + 10].count(big) <= 3, page
+    assert other in page
+
+
 # ---------------------------------------------------------------------- feature parity
 def test_serving_features_equal_the_shared_feature_code_on_redis(engine: Engine) -> None:
     """The serving path (catalog metadata, counter cache, one-round-trip user prefetch) must

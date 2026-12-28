@@ -78,6 +78,9 @@ function pick(pool: number[], block: number[]): number {
   return pool.splice(Math.max(at, 0), 1)[0]!;
 }
 
+/** Slots of each block of 10 that Popular fills from every topic (the real one: 30%). */
+const OPEN_SLOTS = [2, 5, 8];
+
 function feed(page: number, mode: 'winnow' | 'baseline'): FeedResponse {
   if (page === 1) {
     shown.ids = [];
@@ -108,6 +111,13 @@ function feed(page: number, mode: 'winnow' | 'baseline'): FeedResponse {
       pool.splice(pool.indexOf(trial), 1);
       trials.add(trial);
       picked.push(trial);
+    } else if (mode === 'baseline' && topics.size > 0) {
+      // Like the real Popular: 7 of each 10 from the reader's topics, 3 from everything.
+      const mine = !OPEN_SLOTS.includes(slot);
+      const part = pool.filter((i) => topics.has(STORIES[i - 1]!.category) === mine);
+      const id = pick(part.length > 0 ? part : pool, block);
+      pool.splice(pool.indexOf(id), 1);
+      picked.push(id);
     } else picked.push(pick(pool, block));
   }
   shown.ids.push(...picked);
@@ -240,7 +250,7 @@ function overview(): AdminOverview {
       articles1h: 86,
       livePool: POOL,
     },
-    featurizer: { pending: 0, lag: 2 },
+    featurizer: { pending: 0, lag: 0.3 },
     skew: { at: iso(6.2), ok: true, pass_rate: 1, n_values: 48_600 },
     recsvc: { ready: true, model_version: 'v1', catalog: 21_380, index: POOL, redis: true },
   };

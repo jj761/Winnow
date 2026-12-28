@@ -7,6 +7,7 @@ import { Picked, TopicPicker } from '../components/TopicPicker.tsx';
 import { Banner, Button, Loading, Overlay, PageHead, Toast } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { events } from '../lib/events.ts';
+import { forgetMode } from '../lib/mode.ts';
 import { useMe, useSetMe } from '../lib/session.ts';
 
 const TOAST_MS = 10_000;
@@ -167,6 +168,7 @@ function DeleteSection() {
     onSuccess: () => {
       setConfirm(false);
       qc.clear();
+      forgetMode();
       setMe(null);
       void navigate('/');
     },

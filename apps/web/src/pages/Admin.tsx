@@ -249,7 +249,7 @@ function Overview({ o }: { o: AdminOverview }) {
       </Panel>
       <Panel title="Features">
         <Tile k="Featurizer lag" sub={o.featurizer ? `${o.featurizer.pending} pending` : undefined}>
-          {o.featurizer?.lag ?? '–'}
+          {o.featurizer?.lag == null ? '–' : `${o.featurizer.lag.toFixed(1)} s`}
         </Tile>
         <Tile k="Last skew check" sub={o.skew ? ago(o.skew.at) : undefined}>
           {o.skew ? (

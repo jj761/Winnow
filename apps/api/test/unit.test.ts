@@ -19,7 +19,7 @@ const baseEnv = {
 describe('config', () => {
   it('fills defaults and refuses a short admin token', () => {
     const c = loadConfig(baseEnv);
-    expect(c).toMatchObject({ recsvcTimeoutMs: 150, port: 4000, env: 'development' });
+    expect(c).toMatchObject({ recsvcTimeoutMs: 250, port: 4000, env: 'development' });
     expect(() => loadConfig({ ...baseEnv, ADMIN_TOKEN: 'short' })).toThrow(/ADMIN_TOKEN/);
     expect(() => loadConfig({ REDIS_URL: 'redis://x', ADMIN_TOKEN: 'long-enough' })).toThrow(
       /DATABASE_URL/,

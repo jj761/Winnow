@@ -26,7 +26,7 @@ docker compose up -d --build recsvc featurizer ingest
 winnow serve simulate --users 100 --rounds 3
 ```
 
-- **Warm-up:** each recsvc worker serves three feeds for a made-up user before it takes requests. A cold worker's first feed takes about 280 ms (first runs of the ONNX graphs and the index search), which would miss the API's 150 ms deadline; later feeds take 50 to 100 ms. Serving a feed writes nothing, so the warm-up leaves no state.
+- **Warm-up:** each recsvc worker serves three feeds for a made-up user before it takes requests. A cold worker's first feed takes about 280 ms (first runs of the ONNX graphs and the index search), which would miss the API's 250 ms deadline; later feeds take 50 to 100 ms. Serving a feed writes nothing, so the warm-up leaves no state.
 - **`pnpm db:migrate`** applies the API's migrations to `DATABASE_URL`.
 - **ingest** fills the pool from live feeds within a few minutes of starting. To work offline instead, `winnow serve seed --source mind-large --limit 3000` loads MIND articles with ingest times spread over the last 60 hours (`--source fixture --version fixture` uses the synthetic test articles). MIND rows stay in the local database and are never committed.
 - **`winnow serve simulate`** runs simulated users: each one reads feeds and sends view and click events, which warms up the counters and user histories.
@@ -171,7 +171,7 @@ Express 5 in `apps/api`. Run it with `pnpm --filter @winnow/api dev` (reads the 
 | `POST /api/session` | `{consentVersion, ageConfirmed: true}`. Creates the anonymous user and sets the cookie; returns the existing user if the cookie is already valid. |
 | `GET /api/me` · `PUT /api/me/topics` | The current user; change topics. |
 | `POST /api/onboarding` | `{topics}` (at least 3). Saves them and asks recsvc to seed a starting history. |
-| `GET /api/feed?page=&mode=` | One page of 20 cards. `mode` is `winnow` (default) or `baseline`. Logs `feed_requests` and `feed_items`. Falls back to trending after 150 ms, without the stories the reader viewed in the last 24 h or hid, and with at most 3 of one category in each block of 10. |
+| `GET /api/feed?page=&mode=` | One page of 20 cards. `mode` is `winnow` (default) or `baseline`. Logs `feed_requests` and `feed_items`. Falls back to trending after 250 ms, without the stories the reader viewed in the last 24 h or hid, and with at most 3 of one category in each block of 10. |
 | `POST /api/events` | `{v: "v1", events: [...]}`, up to 100 views, "not interested" or returns. Stored once per event id, then streamed to the featurizer. |
 | `GET /r/:articleId?req=&pos=` | Logs the click and redirects to the article's stored URL (http or https only). |
 | `GET /api/explain/:requestId/:articleId` | recsvc's explanation, for the user who received that feed. |

@@ -259,6 +259,7 @@ describe('feed', () => {
 describe('settings', () => {
   it('deletes everything after confirmation and returns to the consent screen', async () => {
     const { calls } = mockApi({ me: meWith(['news', 'sports', 'tv']) });
+    localStorage.setItem('winnow:mode', 'baseline'); // the feed choice goes too
     const user = userEvent.setup();
     renderAt('/settings');
     await user.click(await screen.findByRole('button', { name: 'Delete my data' }));
@@ -267,6 +268,7 @@ describe('settings', () => {
     await user.click(within(dialog).getByRole('button', { name: /delete everything/i }));
     expect(await screen.findByRole('button', { name: /i agree/i })).toBeInTheDocument();
     expect(calls.filter((c) => c.method === 'DELETE' && c.path === '/api/me')).toHaveLength(1);
+    expect(localStorage.getItem('winnow:mode')).toBeNull();
   });
 
   it('resets history and goes back to topic choice', async () => {

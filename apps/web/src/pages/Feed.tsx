@@ -8,22 +8,14 @@ import { Banner, Button, Icon, Segmented } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { events } from '../lib/events.ts';
 import { ms } from '../lib/format.ts';
+import { saveMode, storedMode } from '../lib/mode.ts';
 import { ViewTracker } from '../lib/views.ts';
 
-const MODE_KEY = 'winnow:mode';
 const MAX_PAGES = 50;
 const MODES = [
   ['winnow', 'For you'],
   ['baseline', 'Popular'],
 ] as const;
-
-function storedMode(): FeedMode {
-  try {
-    return localStorage.getItem(MODE_KEY) === 'baseline' ? 'baseline' : 'winnow';
-  } catch {
-    return 'winnow';
-  }
-}
 
 export function Feed() {
   const [mode, setMode] = useState<FeedMode>(storedMode);
@@ -72,11 +64,7 @@ export function Feed() {
 
   const switchMode = (m: FeedMode) => {
     if (m === mode) return;
-    try {
-      localStorage.setItem(MODE_KEY, m);
-    } catch {
-      // private browsing: the choice just lasts for this visit
-    }
+    saveMode(m);
     setMode(m);
   };
   const refresh = () => {

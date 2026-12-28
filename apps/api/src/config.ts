@@ -11,7 +11,7 @@ const Env = z.object({
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
   RECSVC_URL: z.url().default('http://localhost:8000'),
-  RECSVC_TIMEOUT_MS: z.coerce.number().int().positive().default(150),
+  RECSVC_TIMEOUT_MS: z.coerce.number().int().positive().default(250),
   API_PORT: z.coerce.number().int().positive().default(4000),
   WEB_ORIGIN: z.url().default('http://localhost:5173'),
   ADMIN_TOKEN: z.string().min(8, 'ADMIN_TOKEN must be at least 8 characters'),

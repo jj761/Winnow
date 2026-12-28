@@ -18,7 +18,8 @@ Winnow mode, per request (stage names are the timing keys):
    returned for off-policy use), and the cap is checked again.
 
 Baseline mode ranks active articles by ``0.6 * 24 h CTR percentile + 0.4 * freshness`` (70% from
-the user's topics, 30% from everything), then the same dedupe and category cap.
+the user's topics, which take turns, and 30% from everything), then the same dedupe and category
+cap, with the same kind of reserve below the first 60.
 """
 
 from __future__ import annotations
@@ -282,7 +283,7 @@ class Engine:
         """Serve a few feeds for a user nobody has, before the process takes requests. The
         first run of each ONNX graph, the index search and the numpy paths is several times
         slower than later ones (about 280 ms against 50-100 ms), which made a fresh worker miss
-        the API's 150 ms deadline. ``recommend`` writes nothing, so this leaves no state.
+        the API's 250 ms deadline. ``recommend`` writes nothing, so this leaves no state.
         Returns each round's total milliseconds."""
         return [self.recommend(WARM_UP_USER, n=20).timings_ms["total"] for _ in range(rounds)]
 
@@ -644,13 +645,23 @@ class Engine:
             codes = {name: i for i, name in enumerate(self.bundle.categories)}
             mine = np.isin(c.cat[rows], [codes[t] for t in topics if t in codes])
             by_score = np.argsort(-score, kind="stable").tolist()
-            topic_list = [j for j in by_score if mine[j]]
+            # The reader's topics take turns, each in score order: with the cap, a single
+            # popularity order would let the top topic fill the topic share and push the
+            # others out of the page.
+            per_topic: dict[int, list[int]] = {}
+            for j in by_score:
+                if mine[j]:
+                    per_topic.setdefault(int(c.cat[rows[j]]), []).append(j)
+            queues = list(per_topic.values())
+            topic_list = [
+                q[k] for k in range(max(map(len, queues), default=0)) for q in queues if k < len(q)
+            ]
             global_list = [j for j in by_score if not mine[j]]
             share = BASELINE_TOPIC_SHARE if topic_list else 0.0
             merged: list[int] = []
             ti = gi = 0
             depth = max(3 * n, 50)
-            while len(merged) < depth and (ti < len(topic_list) or gi < len(global_list)):
+            while ti < len(topic_list) or gi < len(global_list):
                 want_topic = ti < len(topic_list) and (
                     ti < share * (len(merged) + 1) or gi >= len(global_list)
                 )
@@ -660,7 +671,21 @@ class Engine:
                 else:
                     merged.append(global_list[gi])
                     gi += 1
-            chosen = np.array(merged, dtype=np.int64)
+            # The first `depth` of the merged order, plus a reserve of the best few of each
+            # category after them: with sparse clicks the order can sort by category (every
+            # story of a topic shares its prior), and the cap needs something else to take.
+            head = np.array(merged[:depth], dtype=np.int64)
+            tail = np.array(merged[depth:], dtype=np.int64)
+            per_cat = self.cfg.cap * math.ceil(n / self.cfg.block)
+            seen: dict[int, int] = {}
+            spare: list[int] = []
+            for j in tail.tolist():
+                code = int(c.cat[rows[j]])
+                if seen.get(code, 0) < per_cat:
+                    seen[code] = seen.get(code, 0) + 1
+                    spare.append(j)
+            chosen = np.concatenate([head, np.array(spare, dtype=np.int64)])
+            reserve = np.arange(len(chosen)) >= len(head)
             rank_score = -np.arange(len(chosen), dtype=np.float64)  # merged order
             emb = c.text_emb[rows[chosen]]
             kept = dedupe(rank_score, emb, self.cfg.dup_threshold)
@@ -672,6 +697,7 @@ class Engine:
                 n=n,
                 cap=self.cfg.cap,
                 block=self.cfg.block,
+                reserve=reserve[kept],
             )
             order = chosen[kept[sub]]
         items = [
