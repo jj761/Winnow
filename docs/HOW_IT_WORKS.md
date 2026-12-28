@@ -267,18 +267,17 @@ The model server returns the raw features of about 5% of the items it serves, an
 
 The first run on the integration stack failed, which is what the check is for: 4% of the values, all article click rates on the page right after the clicks, did not match. The replay had assumed the counters were current, but the model server's copy was up to 5 seconds old and had not seen the clicks yet. Logging the copy's time made the replay exact again without hiding anything else.
 
-Two things can still make a few values differ, and the check is there to make them visible:
+One thing can still make a few values differ, and the check is there to make it visible: the featurizer applies an event a fraction of a second after it is logged.
 
-- the featurizer applies an event a fraction of a second after it is logged;
-- the global article counters keep the views and clicks of readers who later deleted their data, while the replay no longer has their events.
+Deleting a reader used to be another. The global article counters keep the views and clicks of readers who delete their data or reset, but the replay had lost their events, so one demo reader's "Delete my data" was enough to fail the check (74% of values matched in a live run). Now, in the same transaction as the delete, the API counts that reader's views and clicks per article and event time into `deleted_event_counts`, with no reader id, and the replay applies those counts to the counters like any other event. Rows older than two days are dropped, since no counter looks back further than 24 hours.
 
-A test serves pages from the real model server code, with a counter copy refreshed every few minutes of simulated time, logs them the way the API does and checks that the replay matches every value exactly. It also checks that one changed value is caught and named, and that a replay which ignores the copy's time does not match.
+A test serves pages from the real model server code, with a counter copy refreshed every few minutes of simulated time, logs them the way the API does and checks that the replay matches every value exactly. It also checks that one changed value is caught and named, that a replay which ignores the copy's time does not match, and that after two of the readers are deleted the other readers' pages still match exactly, which they do not without the anonymous counts.
 
 ## Explanations that mean something
 
 "Why this?" was meant to show the two past reads the ranker's attention weighed most. A probe on live articles found those weights almost flat: with nine stories in the history each got between 0.095 and 0.125, about one ninth, and they barely changed from one candidate to the next. Their "top two" was close to random, which is why the explanations kept naming the onboarding picks even after a reader had clicked something else. This matches the offline result that attention adds only about 0.005 nDCG@10.
 
-The panel now names the two history stories whose text is closest to the recommended one. That closeness is itself a ranker input (the history-similarity features), so the explanation still describes something the model uses. In the same probe, for food stories the closest item was one of the reader's three food clicks 70% of the time, against 16% for car stories. Onboarding picks are labelled "a pick for your topics", because the reader never read them.
+The panel now names the two history stories whose text is closest to the recommended one. That closeness is itself a ranker input (the history-similarity features), so the explanation still describes something the model uses. In the same probe, for food stories the closest item was one of the reader's three food clicks 70% of the time, against 16% for car stories. Onboarding picks are labelled "a pick for your topics", because the reader never read them. A story that is in the history twice (clicked twice, or a pick the reader then clicked) is named once, as read.
 
 ## Cleaning up
 

@@ -25,7 +25,7 @@ import {
   userOf,
   type User,
 } from '../session.js';
-import { purgeStreamEntries, wipeUserState } from '../userdata.js';
+import { keepAnonymousCounts, purgeStreamEntries, wipeUserState } from '../userdata.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I
 const CODE_TTL_MINUTES = 10;
@@ -161,6 +161,7 @@ export function userRoutes(deps: Deps): Router {
     if (!deps.limiter.take(`reset:${user.id}`, 10)) throw tooMany();
     const requestIds = await requestIdsOf(deps, user.id);
     await transaction(deps, async (c) => {
+      await keepAnonymousCounts(c, user.id);
       await c.query(`DELETE FROM events WHERE user_id = $1`, [user.id]);
       await c.query(`DELETE FROM feed_requests WHERE user_id = $1`, [user.id]);
       await c.query(
@@ -181,7 +182,10 @@ export function userRoutes(deps: Deps): Router {
     await purgeStreamEntries(deps.redis, user.id);
     await wipeUserState(deps.redis, user.id, requestIds);
     // ON DELETE CASCADE removes feed requests and items, events and device codes.
-    await deps.db.query(`DELETE FROM users WHERE id = $1`, [user.id]);
+    await transaction(deps, async (c) => {
+      await keepAnonymousCounts(c, user.id);
+      await c.query(`DELETE FROM users WHERE id = $1`, [user.id]);
+    });
     clearSession(res, deps.config);
     res.status(204).end();
   });

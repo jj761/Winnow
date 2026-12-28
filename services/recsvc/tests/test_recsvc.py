@@ -281,6 +281,29 @@ def test_onboarding_picks_are_not_called_reading(engine: Engine) -> None:
             assert b["kind"] == "topic" and b["article_id"] in picked
 
 
+def test_a_story_in_the_history_twice_is_cited_once(engine: Engine) -> None:
+    """A double click, or an onboarding pick the reader then clicks, puts one story in the
+    history twice. "Because you read" must not name it twice, and a pick that was read is
+    labelled as read."""
+    picked = engine.onboard("twice", engine.bundle.categories[:2], now=NOW)
+    store = RedisStateStore(engine.r)
+    apply_event(store, Event("click", "twice", picked[0], NOW + 1))
+    other = next(a for a in engine.catalog.row_of if a not in picked)
+    apply_event(store, Event("click", "twice", other, NOW + 2))
+    apply_event(store, Event("click", "twice", other, NOW + 3))
+    state = store.get_user("twice")
+    assert state is not None and list(state.hist_items).count(other) == 2
+    res = engine.recommend("twice", n=20, now=NOW + 4)
+    assert res.explain is not None
+    for it in res.items:
+        because = res.explain["items"][str(it.article_id)]["because_you_read"]
+        ids = [b["article_id"] for b in because]
+        assert len(ids) == len(set(ids)) == 2
+        for b in because:
+            if b["article_id"] in (other, picked[0]):
+                assert b["kind"] == "read"
+
+
 def test_baseline_mixes_topics_and_respects_the_cap(engine: Engine) -> None:
     some_traffic(engine)
     topic = engine.bundle.categories[int(np.bincount(engine.catalog.cat).argmax())]

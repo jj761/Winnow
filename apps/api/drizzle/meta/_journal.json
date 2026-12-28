@@ -15,6 +15,13 @@
       "when": 1798400493904,
       "tag": "0001_skew_replay",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798459361261,
+      "tag": "0002_deleted_event_counts",
+      "breakpoints": true
     }
   ]
 }

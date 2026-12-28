@@ -28,6 +28,7 @@ LIVE_TABLES = (
     "feed_items",
     "feed_requests",
     "events",
+    "deleted_event_counts",
     "device_codes",
     "users",
     "article_vectors",

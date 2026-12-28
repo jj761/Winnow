@@ -43,7 +43,10 @@ def _dt(ts: float) -> datetime:
 @pytest.fixture
 def conn(pg_url: str) -> Iterator[psycopg.Connection]:
     with psycopg.connect(pg_url) as c:
-        c.execute("TRUNCATE users, articles, feeds, skew_checks RESTART IDENTITY CASCADE")
+        c.execute(
+            "TRUNCATE users, articles, feeds, skew_checks, deleted_event_counts "
+            "RESTART IDENTITY CASCADE"
+        )
         c.commit()
         yield c
 
@@ -229,6 +232,7 @@ def test_purge_live_removes_reader_data_and_keeps_configuration(
         "INSERT INTO device_codes (code, user_id, expires_at) VALUES ('ABCD2345', %s, now())",
         (users[0],),
     )
+    conn.execute(_KEEP_COUNTS, (users[1],))
     conn.commit()
     before = count_live(conn)
     assert all(before[t] > 0 for t in LIVE_TABLES), before
@@ -241,3 +245,43 @@ def test_purge_live_removes_reader_data_and_keeps_configuration(
     feed = conn.execute("SELECT enabled, etag, articles_total FROM feeds").fetchone()
     assert feed == (True, None, 0)
     assert conn.execute("SELECT count(*) FROM skew_checks").fetchone() == (1,)
+
+
+# The API's keepAnonymousCounts (apps/api/src/userdata.ts), run before a reader's events go.
+_KEEP_COUNTS = """
+    INSERT INTO deleted_event_counts (article_id, type, at, n)
+    SELECT article_id, type, at, count(*)::int
+      FROM events
+     WHERE user_id = %s AND type IN ('view', 'click') AND article_id IS NOT NULL
+     GROUP BY 1, 2, 3
+    ON CONFLICT (article_id, type, at) DO UPDATE SET n = deleted_event_counts.n + excluded.n
+"""
+
+
+def test_skew_check_counts_the_events_of_deleted_readers(
+    conn: psycopg.Connection, client: redis.Redis
+) -> None:
+    """The Redis counters keep a deleted reader's views and clicks; the replay gets them back
+    from the anonymous totals the API stores, so the other readers' pages still match."""
+    start = _ms(time.time() - 3 * 3600.0)
+    engine = _engine(conn, client, start)
+    users = _live_traffic(conn, engine, start)
+    gone = users[:2]
+    for uid in gone:
+        conn.execute(_KEEP_COUNTS, (uid,))
+        conn.execute("DELETE FROM users WHERE id = %s", (uid,))
+    conn.commit()
+    kept = conn.execute("SELECT sum(n) FROM deleted_event_counts").fetchone()
+    assert kept is not None and kept[0] > 0
+
+    report = check(conn, engine.bundle, _dt(start - 60.0))
+    assert report.n_pages == 9  # the deleted readers' pages went with them
+    assert report.pass_rate == 1.0, dict(report.mismatches)
+    assert report.ok
+
+    # Without the totals, the counters hold views and clicks the replay cannot explain.
+    conn.execute("TRUNCATE deleted_event_counts")
+    conn.commit()
+    unaware = check(conn, engine.bundle, _dt(start - 60.0))
+    assert not unaware.ok
+    assert set(unaware.mismatches) <= {"art_ctr_1h", "art_ctr_6h", "art_ctr_24h", "art_pop_pct_24h"}

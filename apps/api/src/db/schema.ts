@@ -184,3 +184,23 @@ export const skewChecks = pgTable('skew_checks', {
   ok: boolean('ok').notNull(),
   details: jsonb('details'),
 });
+
+/**
+ * Views and clicks of readers who deleted their data or reset, counted per article and event
+ * time, with no reader id. The Redis article and topic counters keep those events, so the skew
+ * check adds these back when it replays the counters. Rows older than two days are dropped,
+ * since no counter window looks back that far.
+ */
+export const deletedEventCounts = pgTable(
+  'deleted_event_counts',
+  {
+    articleId: bigint('article_id', { mode: 'number' }).notNull(),
+    type: text('type').notNull(),
+    at: ts('at').notNull(),
+    n: integer('n').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.articleId, t.type, t.at] }),
+    check('deleted_event_counts_type_check', sql`${t.type} IN ('view', 'click')`),
+  ],
+);

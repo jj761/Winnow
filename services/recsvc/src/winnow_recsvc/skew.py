@@ -19,9 +19,12 @@ match, and its result is stored in ``skew_checks`` (the admin page shows the lat
 
 Known, expected sources of small differences, which this check is meant to make visible: the
 featurizer applies an event a few milliseconds after it is logged (an event logged just before a
-page or a counter read may not have reached Redis yet), and the global
-counters keep the views and clicks of readers who later deleted their data or reset, while the
-replay no longer has those events (for 24 h after such a deletion).
+page or a counter read may not have reached Redis yet).
+
+Readers who delete their data or reset lose their events, but the global article and topic
+counters keep them. The API therefore first adds their views and clicks to
+``deleted_event_counts``, counted per article and event time with no reader id, and the replay
+applies those counts to the article and topic counters at their time, like any other event.
 """
 
 from __future__ import annotations
@@ -47,7 +50,16 @@ from winnow_core.features.compute import (
     seed_user,
 )
 from winnow_core.features.inmemory import InMemoryStateStore
-from winnow_core.features.spec import KIND_PSEUDO, STATE_FEATURE_NAMES, STATE_FEATURES, bucket_of
+from winnow_core.features.spec import (
+    A_CLICK,
+    A_VIEW,
+    C_CLICK,
+    C_VIEW,
+    KIND_PSEUDO,
+    STATE_FEATURE_NAMES,
+    STATE_FEATURES,
+    bucket_of,
+)
 from winnow_core.features.state import ArticleBatch, Key, UserState
 from winnow_recsvc.bundle import Bundle
 from winnow_recsvc.catalog import Catalog
@@ -130,12 +142,14 @@ class _Op:
     ts: float
     order: int  # seeds before events at the same instant, then log order
     user: str
-    kind: str  # "seed" or an event type
+    kind: str  # "seed", an event type, or "deleted_view" / "deleted_click"
     articles: tuple[int, ...]
+    n: int = 1  # how many events a deleted_* op stands for
 
 
 def load_history(conn: psycopg.Connection, until: float) -> list[_Op]:
-    """Every seed and every featurizer-visible event up to ``until``, in time order."""
+    """Every seed, every featurizer-visible event and every anonymous total of deleted events
+    up to ``until``, in time order."""
     ops: list[_Op] = []
     end = datetime.fromtimestamp(until, tz=UTC)
     with conn.cursor() as cur:
@@ -154,6 +168,13 @@ def load_history(conn: psycopg.Connection, until: float) -> list[_Op]:
         )
         for k, (uid, ts, etype, aid) in enumerate(cur):
             ops.append(_Op(float(ts), 1 + k, uid, str(etype), (int(aid),)))
+        cur.execute(
+            """SELECT extract(epoch FROM at)::float8, type, article_id, n
+                 FROM deleted_event_counts WHERE at <= %s""",
+            (end,),
+        )
+        for ts, etype, aid, n in cur:
+            ops.append(_Op(float(ts), 1, "", f"deleted_{etype}", (int(aid),), int(n)))
     ops.sort(key=lambda o: (o.ts, o.order))
     return ops
 
@@ -205,8 +226,19 @@ class _Replay:
         self.live.put_user(uid, state)
 
 
+_DELETED = {"deleted_view": (A_VIEW, C_VIEW), "deleted_click": (A_CLICK, C_CLICK)}
+
+
 def _apply(store: InMemoryStateStore, op: _Op) -> None:
-    if op.kind == "seed":
+    if op.kind in _DELETED:
+        # Only the global counters: the reader is gone, and so is everything per reader.
+        art_ns, cat_ns = _DELETED[op.kind]
+        aid, b = op.articles[0], bucket_of(op.ts)
+        cat = int(store.get_articles(np.array([aid], dtype=np.int64)).cat[0])
+        store.incr(art_ns, [aid], [op.n], b)
+        if cat >= 0:
+            store.incr(cat_ns, [cat], [op.n], b)
+    elif op.kind == "seed":
         # recsvc seeds oldest first: the stored list is newest topic first.
         seed_user(store, op.user, list(reversed(op.articles)), op.ts, KIND_PSEUDO)
     else:

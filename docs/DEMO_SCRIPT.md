@@ -21,12 +21,12 @@
 
 **1:35 Results (15 s).** Open **Results**. "Offline, on the test split, the ranker beats content similarity by 0.08 nDCG@10 and live popularity by 0.07, with intervals over users. The end-to-end chart shows retrieval keeping 21% of clicks in its 500 and the ranker quadrupling what reaches the top 10."
 
-**1:50 Under the hood (10 s).** Switch to the admin tab: live articles, latency per stage, fallback rate, featurizer lag, and the last skew check. "The skew check rebuilds the served features from the logs and compares them value by value, so training and serving provably compute the same thing."
+**1:50 Under the hood (10 s).** Switch to the admin tab: live articles, recsvc and API latency, fallback rate, featurizer lag, and the last skew check. (The time of each pipeline step is in the "Why this?" panel.) "The skew check rebuilds the served features from the logs and compares them value by value, so training and serving provably compute the same thing."
 
 **2:00** Settings, **Delete my data**: "and everything about me is gone."
 
 ## If something goes wrong
 
-- **The feed says it fell back to popular stories.** The model server missed its 150 ms deadline (first request after a start, or the laptop is busy). Load the feed again.
+- **The feed says it fell back to popular stories.** The model server missed its 150 ms deadline because the laptop's CPU was busy: ingest embedding new articles, or other containers running in the same Docker VM. Press Refresh. Each model server worker warms itself up before taking requests, so a restart alone should not cause this. Stop unrelated containers before a demo.
 - **Few stories in the feed.** Ingest has not filled the pool yet; the admin page shows the count.
 - **Food does not move up.** The pool may have very little food news at that moment; any topic with a dozen live stories works the same way.

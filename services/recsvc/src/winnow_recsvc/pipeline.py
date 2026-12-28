@@ -478,7 +478,16 @@ class Engine:
             because: list[dict[str, Any]] = []
             if n_hist:
                 w = sims[k]
-                for h in np.argsort(-w, kind="stable")[:2].tolist():
+                # A story can be in the history twice (clicked twice, or an onboarding pick
+                # the reader later clicked). Cite it once: copies have the same similarity, and
+                # the stable sort keeps the newest, which is the read and not the pick.
+                cited: set[int] = set()
+                for h in np.argsort(-w, kind="stable").tolist():
+                    if len(cited) == 2:
+                        break
+                    if int(hist_aids[h]) in cited:
+                        continue
+                    cited.add(int(hist_aids[h]))
                     hr = c.row_of.get(int(hist_aids[h]))
                     because.append(
                         {

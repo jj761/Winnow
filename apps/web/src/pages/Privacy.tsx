@@ -51,7 +51,9 @@ export function Privacy() {
         <Block title="How to delete it">
           <p>
             “Delete my data” in Settings removes your record, feed history, events and feature state
-            at once, and signs you out. Totals per article or per topic hold no ID and stay.
+            at once, and signs you out. Totals per article or per topic hold no ID and stay, and
+            your views and clicks are kept for two days as counts per article and time, with no ID,
+            so the system can check its own numbers.
           </p>
           <p>“Reset me” clears your history and topics but keeps you signed in.</p>
         </Block>

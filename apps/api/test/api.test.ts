@@ -572,6 +572,63 @@ describe.skipIf(!servicesUp)('API', () => {
       expect((await me.agent.get('/api/me')).status).toBe(401);
     });
 
+    it.each(['delete', 'reset'] as const)(
+      '%s keeps the views and clicks as counts per article and time, with no user id',
+      async (how) => {
+        const db = env.deps.db;
+        const { agent, uid } = await newUser();
+        const feed = await agent.get('/api/feed');
+        await agent.get(feed.body.items[0].href); // a click through the redirect
+        await agent.post('/api/events').send({
+          v: EVENT_SCHEMA_VERSION,
+          events: [
+            event('view', articles[0]!),
+            event('view', articles[0]!),
+            event('view', articles[1]!),
+            event('not_interested', articles[2]!),
+          ],
+        });
+        const expected = await db.query<{ article_id: string; type: string; n: number }>(
+          `SELECT article_id, type, count(*)::int AS n FROM events
+            WHERE user_id = $1 AND type IN ('view', 'click') GROUP BY 1, 2`,
+          [uid],
+        );
+        expect(expected.rows.length).toBeGreaterThanOrEqual(3);
+        const total = async () =>
+          new Map(
+            (
+              await db.query<{ k: string; n: number }>(
+                `SELECT article_id || ':' || type AS k, sum(n)::int AS n
+                   FROM deleted_event_counts GROUP BY 1`,
+              )
+            ).rows.map((r) => [r.k, r.n]),
+          );
+        const before = await total();
+
+        if (how === 'delete') expect((await agent.delete('/api/me')).status).toBe(204);
+        else expect((await agent.post('/api/me/reset')).status).toBe(200);
+
+        const after = await total();
+        for (const e of expected.rows) {
+          const k = `${e.article_id}:${e.type}`;
+          expect(after.get(k) ?? 0, k).toBe((before.get(k) ?? 0) + e.n);
+        }
+        const added = [...after.values()].reduce((a, b) => a + b, 0);
+        const had = [...before.values()].reduce((a, b) => a + b, 0);
+        expect(added - had).toBe(expected.rows.reduce((a, e) => a + e.n, 0)); // no "not interested"
+        const cols = await db.query<{ column_name: string }>(
+          `SELECT column_name FROM information_schema.columns
+            WHERE table_name = 'deleted_event_counts'`,
+        );
+        expect(cols.rows.map((r) => r.column_name).sort()).toEqual([
+          'article_id',
+          'at',
+          'n',
+          'type',
+        ]);
+      },
+    );
+
     it('"Reset me" forgets history and topics but keeps the session', async () => {
       const { agent, uid } = await newUser();
       const feed = await agent.get('/api/feed');

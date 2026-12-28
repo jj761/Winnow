@@ -26,7 +26,7 @@ Settings → **Delete my data** removes, at once:
 - your feature state, seen and hidden lists, per-topic counters, explanations and queued events (Redis);
 - the cookie.
 
-Per-article and per-topic totals (for example, "this article was viewed 40 times") hold no user id and stay.
+Per-article and per-topic totals (for example, "this article was viewed 40 times") hold no user id and stay. So that the system can still check its own numbers, your views and clicks are kept for two days as counts per article and time, with no user id.
 
 **Reset me** clears your history and topics but keeps your session, so you can start fresh without a new cookie.
 

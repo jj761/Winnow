@@ -2,6 +2,8 @@
  * Where one user's data lives in Redis, and how to remove it. Used by "Delete my data" and by
  * the demo "Reset me". Aggregate counters (per article, per category) carry no user id and stay.
  */
+import type pg from 'pg';
+
 import type { Redis } from './deps.js';
 
 export const STREAM = 'events';
@@ -58,4 +60,24 @@ export async function purgeStreamEntries(redis: Redis, uid: string): Promise<num
     start = `(${last.id}`;
   }
   return removed;
+}
+
+/**
+ * Before a user's events are deleted: add their views and clicks to `deleted_event_counts`,
+ * counted per article and event time, without the user id. The Redis article and topic counters
+ * keep those events (they are totals with no user id), so the skew check adds these back when it
+ * replays the counters from Postgres. Rows older than two days go, as no counter window looks
+ * back that far. Call it in the same transaction as the delete.
+ */
+export async function keepAnonymousCounts(client: pg.PoolClient, uid: string): Promise<void> {
+  await client.query(
+    `INSERT INTO deleted_event_counts (article_id, type, at, n)
+     SELECT article_id, type, at, count(*)::int
+       FROM events
+      WHERE user_id = $1 AND type IN ('view', 'click') AND article_id IS NOT NULL
+      GROUP BY 1, 2, 3
+     ON CONFLICT (article_id, type, at) DO UPDATE SET n = deleted_event_counts.n + excluded.n`,
+    [uid],
+  );
+  await client.query(`DELETE FROM deleted_event_counts WHERE at < now() - interval '2 days'`);
 }

@@ -41,6 +41,7 @@ USED_COLUMNS = {
     "feed_requests": {"id", "user_id", "at", "as_of", "fallback"},
     "users": {"id", "seeded_items", "seeded_at"},
     "skew_checks": {"n_values", "max_abs_diff", "pass_rate", "ok", "details"},
+    "deleted_event_counts": {"article_id", "type", "at", "n"},
     "device_codes": {"code", "user_id"},
 }
 
